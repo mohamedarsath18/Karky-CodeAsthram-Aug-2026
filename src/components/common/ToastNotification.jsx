@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiCheckCircle, FiAlertCircle, FiInfo, FiX } from 'react-icons/fi';
+import { CheckCircleIcon, AlertIcon, InfoDuotoneIcon, CloseIcon } from '../icons/StudioIcons';
 import './ToastNotification.css';
 
 export default function ToastNotification({
@@ -12,12 +12,12 @@ export default function ToastNotification({
   const getIcon = () => {
     switch (type) {
       case 'success':
-        return <FiCheckCircle className="toast-icon success" />;
+        return <CheckCircleIcon size={18} className="toast-icon success" />;
       case 'error':
-        return <FiAlertCircle className="toast-icon error" />;
+        return <AlertIcon size={18} className="toast-icon error" />;
       case 'info':
       default:
-        return <FiInfo className="toast-icon info" />;
+        return <InfoDuotoneIcon size={18} className="toast-icon info" />;
     }
   };
 
@@ -26,10 +26,10 @@ export default function ToastNotification({
       {visible && (
         <motion.div
           className={`modern-toast-card ${type}`}
-          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+          initial={{ opacity: 0, y: 16, scale: 0.96 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: 16, scale: 0.95 }}
-          transition={{ duration: 0.18, ease: 'easeOut' }}
+          exit={{ opacity: 0, y: 12, scale: 0.96 }}
+          transition={{ duration: 0.16, ease: 'easeOut' }}
           role="status"
           aria-live="polite"
         >
@@ -42,7 +42,7 @@ export default function ToastNotification({
               onClick={onClose}
               aria-label="Dismiss notification"
             >
-              <FiX />
+              <CloseIcon size={14} />
             </button>
           )}
         </motion.div>

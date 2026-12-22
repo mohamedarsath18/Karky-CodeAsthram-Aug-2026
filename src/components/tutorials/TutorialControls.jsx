@@ -1,5 +1,5 @@
 import React from 'react';
-import { FiArrowLeft, FiArrowRight, FiCheck } from 'react-icons/fi';
+import { ArrowLeftIcon, ArrowRightIcon, CheckIcon } from '../icons/StudioIcons';
 
 const TutorialControls = ({ onNext, onBack, onFinish, hasPrevious, hasNext }) => {
   return (
@@ -10,7 +10,7 @@ const TutorialControls = ({ onNext, onBack, onFinish, hasPrevious, hasNext }) =>
         className="walkthrough-ctrl-btn secondary"
         title="Previous Step (P)"
       >
-        <FiArrowLeft />
+        <ArrowLeftIcon size={15} />
         <span>Previous</span>
         <kbd className="ctrl-kbd">P</kbd>
       </button>
@@ -22,7 +22,7 @@ const TutorialControls = ({ onNext, onBack, onFinish, hasPrevious, hasNext }) =>
           title="Next Step (N)"
         >
           <span>Next Step</span>
-          <FiArrowRight />
+          <ArrowRightIcon size={15} />
           <kbd className="ctrl-kbd primary">N</kbd>
         </button>
       ) : (
@@ -31,7 +31,7 @@ const TutorialControls = ({ onNext, onBack, onFinish, hasPrevious, hasNext }) =>
           className="walkthrough-ctrl-btn finish"
           title="Finish Tutorial"
         >
-          <FiCheck />
+          <CheckIcon size={15} />
           <span>Finish Tutorial</span>
         </button>
       )}

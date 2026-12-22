@@ -1,143 +1,59 @@
 /* ==========================================================================
-   WORKSPACE LANGUAGE TRANSITION LOADER
+   NON-BLOCKING STUDIO LANGUAGE TRANSITION PILL
    ========================================================================== */
 
-.workspace-transition-overlay {
+.workspace-transition-pill {
   position: fixed;
-  inset: 0;
-  background: rgba(8, 14, 26, 0.75);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  display: flex;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 120;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.94));
+  border: 1px solid color-mix(in oklab, var(--lang-primary, #3B5BDB) 35%, var(--border-subtle, #dce3ef));
+  box-shadow: var(--shadow-float, 0 10px 26px rgba(17, 20, 28, 0.14));
+  backdrop-filter: blur(14px) saturate(1.25);
+  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  color: var(--text, #161822);
+}
+
+.transition-pill-badge {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
-  padding: 20px;
 }
 
-[data-theme="light"] .workspace-transition-overlay {
-  background: rgba(248, 250, 252, 0.8);
+.transition-pill-text {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.workspace-transition-card {
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 14px;
-  padding: 24px 28px;
-  max-width: 380px;
-  width: 100%;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), 0 0 1px 1px rgba(255, 255, 255, 0.06);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  color: #ffffff;
-  position: relative;
-  overflow: hidden;
-}
-
-[data-theme="light"] .workspace-transition-card {
-  background: #ffffff;
-  border-color: #cbd5e1;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
-  color: #0f172a;
-}
-
-.workspace-transition-card::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  background: linear-gradient(90deg, var(--lang-primary), var(--lang-secondary));
-}
-
-.transition-icon-orb {
-  position: relative;
-  width: 54px;
-  height: 54px;
+.transition-pill-pulse {
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.04);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 12px;
+  background: var(--lang-primary, #3B5BDB);
 }
 
-[data-theme="light"] .transition-icon-orb {
-  background: #f1f5f9;
+@media (prefers-reduced-motion: no-preference) {
+  .transition-pill-pulse {
+    animation: studioPillPulse 0.85s ease-in-out infinite alternate;
+  }
 }
 
-.transition-orb-ring {
-  position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  border: 2px solid transparent;
-  border-top-color: var(--lang-primary);
-  border-right-color: var(--lang-secondary);
-  animation: orbRotate 1s linear infinite;
-}
-
-.transition-vector-icon {
-  font-size: 1.6rem;
-  color: var(--lang-primary);
-  position: relative;
-  z-index: 2;
-}
-
-@keyframes orbRotate {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.transition-text-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  margin-bottom: 16px;
-}
-
-.transition-headline {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
-  color: #f8fafc;
-}
-
-[data-theme="light"] .transition-headline {
-  color: #0f172a;
-}
-
-.transition-details {
-  margin: 0;
-  font-size: 0.8rem;
-  color: #94a3b8;
-  line-height: 1.35;
-}
-
-.transition-progress-container {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.transition-progress-bar {
-  width: 100%;
-  height: 3px;
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
-  overflow: hidden;
-}
-
-[data-theme="light"] .transition-progress-bar {
-  background: #e2e8f0;
-}
-
-.transition-progress-fill {
-  height: 100%;
-  background: linear-gradient(90deg, var(--lang-primary), var(--lang-secondary));
-  border-radius: 4px;
-  transition: width 0.15s ease;
+@keyframes studioPillPulse {
+  from {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.15);
+  }
 }

@@ -13,6 +13,7 @@ import './javascript/objects.js';
 import './javascript/collections.js';
 import './javascript/oop.js';
 import './javascript/sorting.js';
+import './javascript/stage.js';
 
 // Ensure Blockly is available globally
 if (!globalThis.Blockly) {

@@ -1,26 +1,49 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FiX,
-  FiMinus,
-  FiMaximize2,
-  FiCheckCircle,
-  FiBookOpen,
-  FiCode,
-  FiArrowRight,
-  FiArrowLeft,
-  FiCheck,
-} from 'react-icons/fi';
+  CloseIcon,
+  MinusIcon,
+  ExpandModalIcon,
+  CheckCircleIcon,
+  TutorialsIcon,
+  CodeIcon,
+  ArrowRightIcon,
+  ArrowLeftIcon,
+  CheckIcon,
+} from '../icons/StudioIcons';
 import TutorialStep from './TutorialStep';
 import TutorialControls from './TutorialControls';
 import { applyActions } from '../../utils/tutorialActions';
+import { frameWorkspaceSafely } from '../../utils/canvasControls';
+import { useModalDialog } from '../../utils/useModalDialog';
+import { getTutorialProgress, saveTutorialProgress } from '../../utils/workspaceStorage';
+import { checkWorkspaceStageCompletion } from '../../utils/tutorialValidator';
+import { playSuccessChime } from '../../engine/soundSynth';
 
-const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => {
-  const [currentStageIndex, setCurrentStageIndex] = useState(0);
+const TutorialController = ({
+  tutorial,
+  workspace,
+  isToolboxCollapsed = false,
+  isCodePanelOpen = false,
+  onClose,
+  onExploreMore,
+}) => {
+  const savedProgress = getTutorialProgress(tutorial?.id);
+  const stages = tutorial?.stages || [];
+  const initialStage =
+    savedProgress && !savedProgress.completed && savedProgress.stageIndex < stages.length
+      ? savedProgress.stageIndex
+      : 0;
+  const [currentStageIndex, setCurrentStageIndex] = useState(initialStage);
   const [isCompact, setIsCompact] = useState(false);
   const [showCompletion, setShowCompletion] = useState(false);
+  const [stageCheck, setStageCheck] = useState({ ready: false, targetBlockType: null, categoryName: null, presentCount: 0 });
+  const completionDialogRef = useModalDialog({
+    isOpen: showCompletion,
+    onClose: () => setShowCompletion(false),
+    allowDismiss: true,
+  });
 
-  const stages = tutorial?.stages || [];
   const currentStage = stages[currentStageIndex] || stages[0] || null;
   const hasNext = currentStageIndex < stages.length - 1;
   const hasPrevious = currentStageIndex > 0;
@@ -32,8 +55,16 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
       const nextStage = stages[nextStageIndex];
       if (nextStage && workspace) {
         applyActions(workspace, nextStage.actions);
+        requestAnimationFrame(() =>
+          frameWorkspaceSafely(workspace, { isToolboxCollapsed, isCodePanelOpen })
+        );
       }
       setCurrentStageIndex(nextStageIndex);
+      saveTutorialProgress(tutorial?.id, {
+        stageIndex: nextStageIndex,
+        totalStages: stages.length,
+        completed: false,
+      });
     }
   };
 
@@ -47,20 +78,42 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
             applyActions(workspace, stages[i].actions);
           }
         }
+        requestAnimationFrame(() =>
+          frameWorkspaceSafely(workspace, { isToolboxCollapsed, isCodePanelOpen })
+        );
       }
       setCurrentStageIndex(prevStageIndex);
+      saveTutorialProgress(tutorial?.id, {
+        stageIndex: prevStageIndex,
+        totalStages: stages.length,
+        completed: false,
+      });
     }
   };
 
   const handleFinish = () => {
+    saveTutorialProgress(tutorial?.id, {
+      stageIndex: Math.max(0, stages.length - 1),
+      totalStages: stages.length,
+      completed: true,
+    });
     setShowCompletion(true);
   };
 
   useEffect(() => {
-    if (workspace && stages.length > 0 && stages[0]?.actions) {
-      applyActions(workspace, stages[0].actions);
+    if (!workspace || stages.length === 0) return;
+    const saved = getTutorialProgress(tutorial?.id);
+    const startIdx = saved && !saved.completed && saved.stageIndex < stages.length ? saved.stageIndex : 0;
+    setCurrentStageIndex(startIdx);
+    for (let i = 0; i <= startIdx; i++) {
+      if (stages[i]?.actions) {
+        applyActions(workspace, stages[i].actions);
+      }
     }
-  }, [workspace, tutorial]);
+    requestAnimationFrame(() =>
+      frameWorkspaceSafely(workspace, { isToolboxCollapsed, isCodePanelOpen })
+    );
+  }, [workspace, tutorial, isToolboxCollapsed, isCodePanelOpen]);
 
   useEffect(() => {
     const handleKeyPress = (event) => {
@@ -77,9 +130,8 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
         else handleFinish();
       } else if (event.key === 'p' || event.key === 'P') {
         handleBack();
-      } else if (event.key === 'Escape') {
-        if (showCompletion) setShowCompletion(false);
-        else onClose();
+      } else if (event.key === 'Escape' && !showCompletion) {
+        onClose();
       }
     };
 
@@ -91,25 +143,65 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
 
   useEffect(() => {
     const lastAction = currentStage?.actions?.[currentStage.actions.length - 1];
-    if (workspace && lastAction && lastAction.type === 'addBlock' && lastAction.blockXml) {
-      const match = lastAction.blockXml.match(/id="([^"]+)"/);
-      const blockId = match ? match[1] : null;
-      if (blockId) {
-        setTimeout(() => {
-          const block = workspace.getBlockById(blockId);
-          if (block) {
-            const blockSvg = block.getSvgRoot();
-            if (blockSvg) {
-              blockSvg.classList.add('tutorial-highlight');
-              setTimeout(() => {
-                blockSvg.classList.remove('tutorial-highlight');
-              }, 1800);
-            }
-          }
-        }, 100);
-      }
+    if (!workspace || !lastAction || lastAction.type !== 'addBlock' || !lastAction.blockXml) {
+      return undefined;
     }
+    const match = lastAction.blockXml.match(/id="([^"]+)"/);
+    const blockId = match ? match[1] : null;
+    if (!blockId) return undefined;
+
+    let clearHighlightTimer = null;
+    const addHighlightTimer = setTimeout(() => {
+      const block = workspace.getBlockById(blockId);
+      const blockSvg = block?.getSvgRoot();
+      if (blockSvg) {
+        blockSvg.classList.add('tutorial-highlight');
+        clearHighlightTimer = setTimeout(() => {
+          blockSvg.classList.remove('tutorial-highlight');
+        }, 1800);
+      }
+    }, 100);
+
+    return () => {
+      clearTimeout(addHighlightTimer);
+      clearTimeout(clearHighlightTimer);
+    };
   }, [currentStageIndex, workspace, currentStage]);
+
+  useEffect(() => {
+    if (!workspace || !currentStage) return undefined;
+    const lang = tutorial?.language || 'python';
+    const evaluateStage = () => {
+      const result = checkWorkspaceStageCompletion(workspace, currentStage, lang);
+      setStageCheck((prev) => {
+        if (!prev.ready && result.ready && result.targetBlockType) {
+          playSuccessChime();
+        }
+        return result;
+      });
+
+      document.querySelectorAll('.tutorial-target-category').forEach((el) => {
+        el.classList.remove('tutorial-target-category');
+      });
+      if (result.categoryName) {
+        const labels = document.querySelectorAll('.blocklyTreeLabel, .blocklyToolboxCategoryLabel');
+        labels.forEach((lbl) => {
+          if (lbl.textContent?.trim() === result.categoryName) {
+            lbl.closest('.blocklyTreeRow, .blocklyToolboxCategory')?.classList.add('tutorial-target-category');
+          }
+        });
+      }
+    };
+
+    evaluateStage();
+    workspace.addChangeListener(evaluateStage);
+    return () => {
+      workspace.removeChangeListener(evaluateStage);
+      document.querySelectorAll('.tutorial-target-category').forEach((el) => {
+        el.classList.remove('tutorial-target-category');
+      });
+    };
+  }, [workspace, currentStage, tutorial?.language]);
 
   if (!tutorial || stages.length === 0) {
     return null;
@@ -129,7 +221,7 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
             transition={{ duration: 0.2 }}
           >
             <div className="compact-info" onClick={() => setIsCompact(false)}>
-              <FiBookOpen className="compact-icon" />
+              <TutorialsIcon size={16} className="compact-icon" />
               <span className="compact-title">{tutorial.title}</span>
               <span className="compact-step-pill">
                 Step {currentStageIndex + 1} of {stages.length}
@@ -139,17 +231,17 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
             <div className="compact-actions">
               {hasPrevious && (
                 <button onClick={handleBack} className="compact-btn" title="Previous Step (P)">
-                  <FiArrowLeft />
+                  <ArrowLeftIcon size={14} />
                 </button>
               )}
               {hasNext ? (
                 <button onClick={handleNext} className="compact-btn primary" title="Next Step (N)">
                   <span>Next</span>
-                  <FiArrowRight />
+                  <ArrowRightIcon size={14} />
                 </button>
               ) : (
                 <button onClick={handleFinish} className="compact-btn finish" title="Finish Tutorial">
-                  <FiCheck />
+                  <CheckIcon size={14} />
                   <span>Finish</span>
                 </button>
               )}
@@ -158,10 +250,10 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
                 className="compact-btn"
                 title="Expand Tutorial Panel"
               >
-                <FiMaximize2 />
+                <ExpandModalIcon size={14} />
               </button>
               <button onClick={onClose} className="compact-btn close" title="Exit Tutorial (Esc)">
-                <FiX />
+                <CloseIcon size={14} />
               </button>
             </div>
           </motion.div>
@@ -182,7 +274,7 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
             <div className="walkthrough-header">
               <div className="walkthrough-title-wrap">
                 <div className="walkthrough-badge">
-                  <FiBookOpen />
+                  <TutorialsIcon size={15} />
                   <span>Guided Tutorial</span>
                 </div>
                 <h3 id="walkthrough-title" className="walkthrough-title">
@@ -197,7 +289,7 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
                   title="Minimize to Compact Bar"
                   aria-label="Minimize"
                 >
-                  <FiMinus />
+                  <MinusIcon size={15} />
                 </button>
                 <button
                   onClick={onClose}
@@ -205,7 +297,7 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
                   title="Exit Tutorial (Esc)"
                   aria-label="Close"
                 >
-                  <FiX />
+                  <CloseIcon size={15} />
                 </button>
               </div>
             </div>
@@ -237,6 +329,17 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
                   />
                 ))}
               </div>
+
+              {stageCheck.targetBlockType && (
+                <div className={`walkthrough-readiness-pill ${stageCheck.ready ? 'ready' : ''}`}>
+                  <CheckCircleIcon size={13} />
+                  <span>
+                    {stageCheck.ready
+                      ? `Canvas verified: ${stageCheck.targetBlockType}`
+                      : `Toolbox Category: ${stageCheck.categoryName || 'Blocks'}`}
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Walkthrough Step Body */}
@@ -258,65 +361,59 @@ const TutorialController = ({ tutorial, workspace, onClose, onExploreMore }) => 
         )}
       </AnimatePresence>
 
-      {/* Tutorial Completion Modal */}
-      <AnimatePresence>
-        {showCompletion && (
-          <div className="walkthrough-completion-overlay" onClick={() => setShowCompletion(false)}>
-            <motion.div
-              className="walkthrough-completion-modal"
-              initial={{ scale: 0.95, opacity: 0, y: 15 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 15 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="completion-icon-wrap">
-                <FiCheckCircle />
-              </div>
-              <h2>Tutorial Completed</h2>
-              <p className="completion-subtitle">
-                You have successfully completed all steps in <strong>{tutorial.title}</strong>.
-              </p>
+      {/* Tutorial Completion Modal (Native Top-Layer Dialog) */}
+      <dialog
+        ref={completionDialogRef}
+        closedby="any"
+        aria-labelledby="tutorial-completion-title"
+        className="native-modal-dialog walkthrough-completion-modal"
+      >
+        <div className="completion-icon-wrap" aria-hidden="true">
+          <CheckCircleIcon size={28} />
+        </div>
+        <h1 id="tutorial-completion-title">Tutorial Completed</h1>
+        <p className="completion-subtitle">
+          You have successfully completed all steps in <strong>{tutorial.title}</strong>.
+        </p>
 
-              <div className="completion-summary-card">
-                <h4>Key Takeaways</h4>
-                <ul>
-                  {stages.map((stg, i) => (
-                    <li key={i}>
-                      <FiCheck className="summary-check-icon" />
-                      <span>{stg.title}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+        <div className="completion-summary-card">
+          <h2>Key Takeaways</h2>
+          <ul>
+            {stages.map((stg, i) => (
+              <li key={i}>
+                <CheckIcon size={14} className="summary-check-icon" />
+                <span>{stg.title}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-              <div className="completion-actions">
-                <button
-                  className="completion-btn secondary"
-                  onClick={() => {
-                    setShowCompletion(false);
-                    onClose();
-                  }}
-                >
-                  <FiCode />
-                  <span>Return to Workspace</span>
-                </button>
-                <button
-                  className="completion-btn primary"
-                  onClick={() => {
-                    setShowCompletion(false);
-                    onClose();
-                    onExploreMore?.();
-                  }}
-                >
-                  <span>Browse More Tutorials</span>
-                  <FiArrowRight />
-                </button>
-              </div>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+        <div className="completion-actions">
+          <button
+            type="button"
+            className="completion-btn secondary"
+            onClick={() => {
+              setShowCompletion(false);
+              onClose();
+            }}
+          >
+            <CodeIcon size={15} />
+            <span>Return to Workspace</span>
+          </button>
+          <button
+            type="button"
+            className="completion-btn primary"
+            onClick={() => {
+              setShowCompletion(false);
+              onClose();
+              onExploreMore?.();
+            }}
+          >
+            <span>Browse More Tutorials</span>
+            <ArrowRightIcon size={15} />
+          </button>
+        </div>
+      </dialog>
     </>
   );
 };

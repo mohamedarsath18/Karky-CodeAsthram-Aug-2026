@@ -1,20 +1,41 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { MotionConfig } from 'framer-motion';
 import BlocklyEditor from './components/BlocklyEditor';
 import Toolbar from './components/Toolbar';
-import BoardSelector from './components/BoardSelector';
-import { BOARDS, DEFAULT_BOARD_ID } from './boards/profiles';
+import StudioDock from './components/StudioDock';
+import CanvasControlPill from './components/CanvasControlPill';
 import { getToolboxConfig } from './toolbox/toolbox';
-import { captureWorkspaceScreenshot } from "./modules/screenshot";
-import { FiDownload } from 'react-icons/fi';
-
-import CodePanel from './components/CodePanel';
-import TutorialsList from './components/tutorials/TutorialsList';
-import TutorialController from './components/tutorials/TutorialController';
 import { getTutorialsForLanguage } from './tutorials';
 import { FEATURE_FLAGS } from './config';
-import TemplatesList from './components/modals/TemplatesList';
 import WorkspaceTransitionLoader from './components/common/WorkspaceTransitionLoader';
 import ToastNotification from './components/common/ToastNotification';
+import WorkspaceOnboarding from './components/common/WorkspaceOnboarding';
+import StudioBackdrop from './components/common/StudioBackdrop';
+import ConfirmDialog from './components/modals/ConfirmDialog';
+import ShortcutsModal from './components/modals/ShortcutsModal';
+import {
+  clearAutosavedWorkspace,
+  decodeProjectShareHash,
+  loadAutosavedWorkspace,
+  saveAutosavedWorkspace,
+} from './utils/workspaceStorage';
+import { findMatchingBlockForCodeLine, findCodeLineForBlock } from './utils/blockCodeMapper';
+import {
+  arrangeWorkspaceBlocks,
+  computeNextInsertPosition,
+  fitWorkspaceToView,
+  frameWorkspaceSafely,
+  panBlockIntoSafeView,
+} from './utils/canvasControls';
+import { toggleTheme, toggleComfortMode } from './utils/theme';
+import {
+  buildChallengeToolboxConfig,
+  evaluateChallengeSolution,
+  saveChallengeWin,
+} from './games/challengeEngine';
+import { getAllChallenges } from './games/packs/puzzlePacks';
+import { playSuccessChime } from './engine/soundSynth';
+import { analyzeProgramRuntime } from './utils/runtimeClassifier';
 
 import './styles.css';
 import './styles/toolbox.css';
@@ -24,222 +45,718 @@ import './components/Toolbar.css';
 import './CodePanel.css';
 import './plugins/block-plus-minus';
 import './generators/python.js';
-// Java Code Generators - Complete Set
-import './generators/java.js'; // Java base generator
-import './generators/java/builtins.js'; // Blockly built-in blocks
-import './generators/java/blockly_natives.js'; // Blockly native blocks (controls_if, lists_*, etc.)
-import './generators/java/text.js'; // Text operations
-import './generators/java/math.js'; // Math operations
-import './generators/java/logic.js'; // Logic operations
-import './generators/java/loops.js'; // Loops
-import './generators/java/control.js'; // If/else, switch
-import './generators/java/variables.js'; // Variables
-import './generators/java/functions.js'; // Functions & methods
-import './generators/java/lists.js'; // ArrayList operations
-import './generators/java/collections.js'; // HashMap & HashSet
-import './generators/java/oop.js'; // Classes, OOP, I/O, error handling
-import './generators/java/sorting.js'; // Sorting operations
-import './generators/javascript.js'; // JavaScript generator & block definitions
-import './modules/initializer.js';
+import { ensureLanguageModules, ensureProModules } from './modules/lazyModuleLoader';
 
 import './styles/tutorials.css';
 import './styles/templates.css';
 
+const CodePanel = lazy(() => import('./components/CodePanel'));
+const TutorialsList = lazy(() => import('./components/tutorials/TutorialsList'));
+const TutorialController = lazy(() => import('./components/tutorials/TutorialController'));
+const TemplatesList = lazy(() => import('./components/modals/TemplatesList'));
+const CommandPaletteModal = lazy(() => import('./components/modals/CommandPaletteModal'));
+const ProjectLibraryModal = lazy(() => import('./components/modals/ProjectLibraryModal'));
+const ChallengeHubModal = lazy(() => import('./games/ChallengeHubModal'));
+
+const PRO_TOOLBOX_STORAGE_KEY = 'python-pop-pro-toolbox';
+
+const MAX_XML_FILE_BYTES = 5 * 1024 * 1024; // 5 MB safety limit for workspace XML uploads
+
+function generateCodeForWorkspace(workspace, language) {
+  if (!workspace) return '';
+  try {
+    switch (language) {
+      case 'python':
+        return globalThis.Python?.workspaceToCode(workspace) || '';
+      case 'java':
+        return globalThis.Java ? globalThis.Java.workspaceToCode(workspace) : '';
+      case 'javascript':
+        return globalThis.JavaScript ? globalThis.JavaScript.workspaceToCode(workspace) : '';
+      default:
+        return '';
+    }
+  } catch (error) {
+    console.error('Code generation error:', error);
+    return `// Error generating ${language} code: ${error.message}`;
+  }
+}
+
+function getFileNameForLanguage(language) {
+  const extensions = { python: 'py', java: 'java', javascript: 'js' };
+  return language === 'java' ? 'Main.java' : `script.${extensions[language] || 'txt'}`;
+}
+
 export default function App() {
+  const initialSharedProjectRef = useRef(
+    typeof window !== 'undefined' ? decodeProjectShareHash(window.location.hash) : null
+  );
+  const initialAutosaveRef = useRef(loadAutosavedWorkspace());
   const [code, setCode] = useState('');
   // Start with code panel collapsed; only open when toggled
   const [isCollapsed, setIsCollapsed] = useState(true);
   const [mainWorkspace, setMainWorkspace] = useState(null);
+  const [blockCount, setBlockCount] = useState(0);
+  const [canvasMeta, setCanvasMeta] = useState({ scale: 0.85, canUndo: false, canRedo: false });
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const [showTutorials, setShowTutorials] = useState(false);
   const [activeTutorial, setActiveTutorial] = useState(null);
   const [showTemplatesModal, setShowTemplatesModal] = useState(false);
-  const [toast, setToast] = useState({ visible: false, message: '' });
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [pendingConfirm, setPendingConfirm] = useState(null);
+  const [showShortcutsModal, setShowShortcutsModal] = useState(false);
+  const [showCommandPalette, setShowCommandPalette] = useState(false);
+  const [showProjectLibrary, setShowProjectLibrary] = useState(false);
+  const [isToolboxCollapsed, setIsToolboxCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= 768
+  );
+  const [proMode, setProMode] = useState(() => {
+    try {
+      return globalThis.localStorage?.getItem(PRO_TOOLBOX_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [showPlayHub, setShowPlayHub] = useState(false);
+  const [activeChallenge, setActiveChallenge] = useState(null);
+  const [challengeResult, setChallengeResult] = useState(null);
+  const [externalStageSession, setExternalStageSession] = useState(null);
+  const [isSplitView, setIsSplitView] = useState(false);
+  const [isFlyoutOpen, setIsFlyoutOpen] = useState(false);
+  const [selectedBlock, setSelectedBlock] = useState(null);
+  const isToolboxCollapsedRef = useRef(isToolboxCollapsed);
+  const isCollapsedRef = useRef(isCollapsed);
+  const activeChallengeRef = useRef(activeChallenge);
+  const sandboxSnapshotRef = useRef(null);
+  isToolboxCollapsedRef.current = isToolboxCollapsed;
+  isCollapsedRef.current = isCollapsed;
+  activeChallengeRef.current = activeChallenge;
 
-  // NEW: Multi-language support
-  const [currentLanguage, setCurrentLanguage] = useState('python');
-
-  // NEW: Graceful Workspace Transition Loader state
+  const padWorkspaceViewport = useCallback((ws, overrides = {}) => {
+    if (!ws) return;
+    requestAnimationFrame(() => {
+      try {
+        frameWorkspaceSafely(ws, {
+          isToolboxCollapsed: isToolboxCollapsedRef.current,
+          isCodePanelOpen: !isCollapsedRef.current,
+          isChallengeActive: Boolean(activeChallengeRef.current),
+          ...overrides,
+        });
+      } catch {
+        // Ignore framing errors during workspace teardown
+      }
+    });
+  }, []);
+  const [toast, setToast] = useState({ visible: false, message: '', type: 'info' });
+  const [currentLanguage, setCurrentLanguage] = useState(
+    () => initialSharedProjectRef.current?.language || initialAutosaveRef.current?.language || 'python'
+  );
+  const [startupModulesReady, setStartupModulesReady] = useState(
+    () => currentLanguage === 'python' && !proMode
+  );
+  useEffect(() => {
+    if (startupModulesReady) return undefined;
+    let active = true;
+    ensureLanguageModules(currentLanguage, { proMode })
+      .catch((err) => console.warn('Startup module preload warning:', err))
+      .finally(() => {
+        if (active) setStartupModulesReady(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [startupModulesReady, currentLanguage, proMode]);
   const [transitionState, setTransitionState] = useState({
     isVisible: false,
     targetLanguage: 'python',
     customMessage: '',
   });
 
-  // Get the toolbox configuration dynamically based on language (memoized to prevent re-render flickering)
-  const toolboxConfig = useMemo(() => getToolboxConfig(currentLanguage), [currentLanguage]);
+  const codePanelRef = useRef(null);
+  const autosaveTimerRef = useRef(null);
+  const restoredOnceRef = useRef(false);
+  const traceTimerRef = useRef(null);
+  const insertCountRef = useRef(0);
+  const toastTimerRef = useRef(null);
+  const transitionTimersRef = useRef([]);
 
-
-  // Helper: Generate code in selected language
-  const generateCode = (workspace, language) => {
-    if (!workspace) return '';
-    try {
-      switch (language) {
-        case 'python':
-          return globalThis.Python?.workspaceToCode(workspace) || '';
-        case 'java':
-          return globalThis.Java ? globalThis.Java.workspaceToCode(workspace) : '';
-        case 'javascript':
-          return globalThis.JavaScript ? globalThis.JavaScript.workspaceToCode(workspace) : '';
-        default:
-          return '';
-      }
-    } catch (error) {
-      console.error('Code generation error:', error);
-      return `// Error generating ${language} code: ${error.message}`;
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.setAttribute('data-language', currentLanguage);
     }
-  };
+  }, [currentLanguage]);
 
-  // Helper: Get file extension for current language
-  const getFileExtension = (language) => {
-    const extensions = { python: 'py', java: 'java', javascript: 'js' };
-    return extensions[language] || 'txt';
-  };
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      if (traceTimerRef.current) clearTimeout(traceTimerRef.current);
+      transitionTimersRef.current.forEach(clearTimeout);
+    };
+  }, []);
 
-  // Helper: Get filename (Java requires Main.java)
-  const getFileName = (language) => {
-    return language === 'java' ? 'Main.java' : `script.${getFileExtension(language)}`;
-  };
+  const showToast = useCallback((message, type = 'info') => {
+    setToast({ visible: true, message, type });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast({ visible: false, message: '', type: 'info' });
+    }, 3000);
+  }, []);
 
-  const downloadFile = () => {
-    const blob = new Blob([code], { type: 'text/plain' });
+  // Memoized toolbox configuration: focused puzzle toolbox in Play mode, Core Visual vs Pro Libraries in sandbox
+  const toolboxConfig = useMemo(
+    () =>
+      activeChallenge
+        ? buildChallengeToolboxConfig(activeChallenge.allowedBlocks)
+        : getToolboxConfig(currentLanguage, { proMode }),
+    [activeChallenge, currentLanguage, proMode]
+  );
+
+  const runtimeCapability = useMemo(
+    () => analyzeProgramRuntime(code, currentLanguage),
+    [code, currentLanguage]
+  );
+
+  const toggleProMode = useCallback(async () => {
+    const next = !proMode;
+    if (next) {
+      try {
+        await ensureProModules();
+      } catch (err) {
+        console.error('Failed to load Pro modules:', err);
+      }
+    }
+    setProMode(next);
+    try {
+      globalThis.localStorage?.setItem(PRO_TOOLBOX_STORAGE_KEY, String(next));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast(
+      next ? 'Pro Mode unlocked: All Data & Language libraries visible' : 'Core Visual Mode active: Clean beginner toolbox',
+      'info'
+    );
+  }, [proMode, showToast]);
+
+  const downloadFile = useCallback(() => {
+    const fileName = getFileNameForLanguage(currentLanguage);
+    const blob = new Blob([code], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = getFileName(currentLanguage);
+    a.href = url;
+    a.download = fileName;
     a.click();
-    showToast(`Downloaded ${getFileName(currentLanguage)}`, 'success');
-  };
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast(`Downloaded ${fileName}`, 'success');
+  }, [code, currentLanguage, showToast]);
+
+  // Restore shared hash link or autosaved session once when workspace mounts
+  useEffect(() => {
+    if (!mainWorkspace || restoredOnceRef.current) return;
+    restoredOnceRef.current = true;
+    window._currentLanguage = currentLanguage;
+    const shared = initialSharedProjectRef.current;
+    const saved = shared?.xml ? shared : initialAutosaveRef.current;
+    let active = true;
+    (async () => {
+      const targetLang = saved?.language || currentLanguage;
+      if (targetLang !== 'python' || proMode || (saved?.xml && saved.xml.includes('<block'))) {
+        try {
+          await ensureLanguageModules(targetLang, { proMode: proMode || Boolean(saved?.xml) });
+        } catch (err) {
+          console.warn('Lazy language initialization warning:', err);
+        }
+      }
+      if (!active) return;
+      if (saved?.xml && saved.xml.includes('<block')) {
+        try {
+          const xmlDom = globalThis.Blockly.utils.xml.textToDom(saved.xml);
+          globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xmlDom, mainWorkspace);
+          padWorkspaceViewport(mainWorkspace);
+          const restoredBlocks = mainWorkspace.getAllBlocks(false).length;
+          setBlockCount(restoredBlocks);
+          setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+          if (shared) {
+            showToast(`Loaded shared project "${shared.name}"`, 'success');
+          }
+        } catch (err) {
+          console.warn('Skipping malformed autosaved workspace:', err?.message || err);
+          clearAutosavedWorkspace();
+        }
+      } else {
+        setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [mainWorkspace, currentLanguage, proMode, padWorkspaceViewport, showToast]);
+
+  const getCurrentWorkspaceXmlText = useCallback(() => {
+    if (!mainWorkspace) return '';
+    try {
+      const blocks = mainWorkspace.getAllBlocks(false);
+      if (!blocks || blocks.length === 0) return '';
+      const xmlDom = globalThis.Blockly.Xml.workspaceToDom(mainWorkspace);
+      return globalThis.Blockly.Xml.domToText(xmlDom);
+    } catch {
+      return '';
+    }
+  }, [mainWorkspace]);
+
+  const handleLoadProjectSnapshot = useCallback(
+    (proj) => {
+      if (!mainWorkspace || !proj?.xml) return;
+      const performLoad = async () => {
+        const targetLang = proj.language || currentLanguage;
+        try {
+          await ensureLanguageModules(targetLang, { proMode: true });
+        } catch (err) {
+          console.warn('Module preload warning:', err);
+        }
+        if (targetLang !== currentLanguage) {
+          setCurrentLanguage(targetLang);
+          window._currentLanguage = targetLang;
+          try {
+            mainWorkspace.updateToolbox(getToolboxConfig(targetLang, { proMode }));
+          } catch (err) {
+            console.error('Toolbox switch failed:', err);
+          }
+        }
+        try {
+          const xmlDom = globalThis.Blockly.utils.xml.textToDom(proj.xml);
+          globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xmlDom, mainWorkspace);
+          padWorkspaceViewport(mainWorkspace);
+          setCode(generateCodeForWorkspace(mainWorkspace, targetLang));
+          showToast(`Opened "${proj.name}"`, 'success');
+        } catch (err) {
+          console.error('Failed to open saved project:', err);
+          showToast('Could not load saved project XML.', 'error');
+        }
+      };
+
+      const curCount = mainWorkspace.getAllBlocks(false).length;
+      if (curCount > 0 && !activeChallengeRef.current) {
+        setPendingConfirm({
+          title: `Load "${proj.name}"?`,
+          message: `You currently have ${curCount} block${curCount === 1 ? '' : 's'} on the canvas. Loading this saved project will replace them.`,
+          confirmLabel: 'Load Project',
+          variant: 'danger',
+          onConfirm: () => {
+            setPendingConfirm(null);
+            performLoad();
+          },
+        });
+      } else {
+        performLoad();
+      }
+    },
+    [currentLanguage, mainWorkspace, padWorkspaceViewport, proMode, showToast]
+  );
+
+  const handleWorkspaceStats = useCallback(
+    ({ blockCount: count, xmlText }) => {
+      setBlockCount(count);
+      if (activeChallengeRef.current) return;
+      if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
+      autosaveTimerRef.current = setTimeout(() => {
+        if (count > 0 && xmlText) {
+          saveAutosavedWorkspace(currentLanguage, xmlText);
+        } else {
+          clearAutosavedWorkspace();
+        }
+      }, 450);
+    },
+    [currentLanguage]
+  );
 
   // Update workspace code and language state when language changes
   useEffect(() => {
     if (mainWorkspace) {
       try {
         window._currentLanguage = currentLanguage;
-        const newCode = generateCode(mainWorkspace, currentLanguage);
-        setCode(newCode);
+        setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
       } catch (err) {
         console.error("Error generating code for language:", currentLanguage, err);
       }
     }
   }, [currentLanguage, mainWorkspace]);
 
-
-  const saveWorkspaceXML = () => {
+  const saveWorkspaceXML = useCallback(() => {
     if (!mainWorkspace) return;
 
-    // Step 1: Get the XML DOM from workspace
     const xmlDom = globalThis.Blockly.Xml.workspaceToDom(mainWorkspace);
 
-    // Step 2: Create a cleaning function
     const cleanXml = (element) => {
-      // Remove xmlns attributes (Blockly namespace)
       if (element.getAttribute) {
-        element.removeAttribute('xmlns');           // Remove main namespace
-        element.removeAttribute('xmlns:blockly');   // Remove alternate namespace
+        element.removeAttribute('xmlns');
+        element.removeAttribute('xmlns:blockly');
       }
-
-      // Remove block IDs and position coordinates
       if (element.tagName === 'block') {
-        element.removeAttribute('id');   // Remove random IDs
-        element.removeAttribute('x');    // Remove X position
-        element.removeAttribute('y');    // Remove Y position
+        element.removeAttribute('id');
+        element.removeAttribute('x');
+        element.removeAttribute('y');
       }
-
-      // Remove shadow block IDs
       if (element.tagName === 'shadow') {
-        element.removeAttribute('id');   // Remove shadow block IDs
+        element.removeAttribute('id');
       }
-
-      // Recursively clean all child elements
-      Array.from(element.children || []).forEach(child => cleanXml(child));
-
+      Array.from(element.children || []).forEach(cleanXml);
       return element;
     };
 
-    // Step 3: Clone the DOM (so we don't modify the workspace itself)
     const clonedDom = xmlDom.cloneNode(true);
-
-    // Step 4: Clean the cloned DOM
     const cleanedDom = cleanXml(clonedDom);
-
-    // Step 5: Convert to text
     let xmlText = globalThis.Blockly.Xml.domToPrettyText(cleanedDom);
-
-    // Step 6: Additional string-level cleanup (safety net)
-    // This catches any edge cases where the namespace might be re-added
-    // Note: We use a simple regex to catch the standard xmlns attribute
     xmlText = xmlText.replace(/\s*xmlns="[^"]*blockly[^"]*"/gi, '');
     xmlText = xmlText.replace(/\s*xmlns="https:\/\/developers\.google\.com\/blockly\/xml"/gi, '');
 
-    // Step 7: Download the cleaned XML
-    const blob = new Blob([xmlText], { type: 'text/xml' });
+    const blob = new Blob([xmlText], { type: 'text/xml;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = url;
     a.download = 'workspace.xml';
     a.click();
-  };
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Workspace XML saved!', 'success');
+  }, [mainWorkspace, showToast]);
 
-  const loadWorkspaceXML = (event) => {
-    const file = event.target.files[0];
+  const loadWorkspaceXML = useCallback((event) => {
+    const inputEl = event.target;
+    const file = inputEl.files?.[0];
     if (!file) return;
+
+    // Reset input value so loading the same file again still triggers onChange
+    inputEl.value = '';
+
+    if (file.size > MAX_XML_FILE_BYTES) {
+      showToast('XML file is too large (max 5 MB).', 'error');
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       try {
-        const xmlText = reader.result;
+        const xmlText = typeof reader.result === 'string' ? reader.result : '';
         const parser = new DOMParser();
         const dom = parser.parseFromString(xmlText, 'text/xml');
+        const parseError = dom.querySelector('parsererror');
+        if (parseError || !dom.documentElement || dom.documentElement.tagName.toLowerCase() !== 'xml') {
+          showToast('Invalid Blockly workspace XML file.', 'error');
+          return;
+        }
         if (!mainWorkspace) return;
         globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(dom.documentElement, mainWorkspace);
         setTimeout(() => {
           try {
-            const newCode = generateCode(mainWorkspace, currentLanguage);
-            setCode(newCode);
+            setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+            padWorkspaceViewport(mainWorkspace);
+            showToast('Workspace loaded successfully!', 'success');
           } catch (e) {
             console.error('Code generation error after load:', e);
+            showToast('Loaded workspace, but code generation encountered an error.', 'error');
           }
         }, 100);
       } catch (error) {
         console.error('Invalid XML:', error);
+        showToast('Failed to parse workspace XML.', 'error');
       }
     };
+    reader.onerror = () => {
+      showToast('Failed to read selected file.', 'error');
+    };
     reader.readAsText(file);
-  };
+  }, [mainWorkspace, currentLanguage, showToast]);
 
-  const newWorkspace = () => {
+  const newWorkspace = useCallback(() => {
     if (!mainWorkspace) return;
-    const confirmed = window.confirm('Start a new workspace? All unsaved blocks will be lost.');
-    if (confirmed) {
-      mainWorkspace.clear();
+    if (mainWorkspace.getAllBlocks(false).length === 0) {
+      showToast('Workspace is already empty.', 'info');
+      return;
+    }
+    setShowClearConfirm(true);
+  }, [mainWorkspace, showToast]);
+
+  const confirmClearWorkspace = useCallback(() => {
+    setShowClearConfirm(false);
+    if (!mainWorkspace) return;
+    mainWorkspace.clear();
+    clearAutosavedWorkspace();
+    setBlockCount(0);
+    setOnboardingDismissed(false);
+    try {
+      setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+      showToast('Started a fresh workspace.', 'info');
+    } catch (e) {
+      console.error('Code generation error after clearing:', e);
+    }
+  }, [mainWorkspace, currentLanguage, showToast]);
+
+  const handleCapture = useCallback(async (requestedFormat = 'png') => {
+    const format = requestedFormat === 'svg' ? 'svg' : 'png';
+    try {
+      const { captureWorkspaceScreenshot } = await import('./modules/screenshot');
+      const result = await captureWorkspaceScreenshot({
+        workspace: mainWorkspace,
+        elementSelector: '.blockly-container',
+        fileName: `code-asthram-${currentLanguage}-blocks.${format}`,
+        format,
+        padding: 48,
+      });
+      if (result?.ok) {
+        const kindLabel = format === 'svg' ? 'Vector SVG' : 'Blocks screenshot';
+        showToast(
+          result.copied
+            ? `${kindLabel} downloaded & copied to clipboard!`
+            : `${kindLabel} downloaded!`,
+          'success'
+        );
+      } else if (result?.reason === 'empty') {
+        showToast('Place blocks on the canvas first to capture a screenshot.', 'info');
+      } else {
+        showToast('Failed to capture workspace screenshot.', 'error');
+      }
+    } catch (err) {
+      console.error('Screenshot capture error:', err);
+      showToast('Failed to capture workspace screenshot.', 'error');
+    }
+  }, [currentLanguage, mainWorkspace, showToast]);
+
+  const handleSelectChallenge = useCallback(
+    async (challenge) => {
+      if (!challenge) return;
+      if (!activeChallengeRef.current && mainWorkspace) {
+        const snapshotXml = getCurrentWorkspaceXmlText();
+        sandboxSnapshotRef.current = {
+          xml: snapshotXml,
+          language: currentLanguage,
+        };
+      }
+      setActiveTutorial(null);
+      setShowTutorials(false);
+      setShowPlayHub(false);
+      setShowTemplatesModal(false);
+      setChallengeResult(null);
+      setExternalStageSession(null);
+      setActiveChallenge(challenge);
+      activeChallengeRef.current = challenge;
+      setIsCollapsed(false);
+      isCollapsedRef.current = false;
+      const targetLang = currentLanguage === 'java' ? 'python' : currentLanguage;
+      if (currentLanguage === 'java') {
+        setCurrentLanguage('python');
+        window._currentLanguage = 'python';
+      } else if (targetLang === 'javascript') {
+        try {
+          await ensureLanguageModules('javascript', { proMode: false });
+        } catch {
+          // Ignore JS module load fallback
+        }
+      }
+      if (mainWorkspace) {
+        try {
+          mainWorkspace.hideChaff?.();
+          if (challenge.starterXml) {
+            const xmlDom = globalThis.Blockly.utils.xml.textToDom(challenge.starterXml);
+            globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xmlDom, mainWorkspace);
+            mainWorkspace.clearUndo?.();
+            setBlockCount(mainWorkspace.getAllBlocks(false).length);
+          } else {
+            mainWorkspace.clear();
+            mainWorkspace.clearUndo?.();
+            setBlockCount(0);
+          }
+          setCode(generateCodeForWorkspace(mainWorkspace, targetLang));
+        } catch (err) {
+          console.error('Failed to prepare challenge workspace:', err);
+        }
+      }
+      requestAnimationFrame(() => codePanelRef.current?.openStage?.());
+    },
+    [currentLanguage, getCurrentWorkspaceXmlText, mainWorkspace]
+  );
+
+  const handleResetChallengeStarter = useCallback(() => {
+    if (!activeChallenge?.starterXml || !mainWorkspace) return;
+    try {
+      const xmlDom = globalThis.Blockly.utils.xml.textToDom(activeChallenge.starterXml);
+      globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xmlDom, mainWorkspace);
+      mainWorkspace.clearUndo?.();
+      setBlockCount(mainWorkspace.getAllBlocks(false).length);
+      setChallengeResult(null);
+      setExternalStageSession(null);
+      const targetLang = currentLanguage === 'java' ? 'python' : currentLanguage;
+      setCode(generateCodeForWorkspace(mainWorkspace, targetLang));
+      padWorkspaceViewport(mainWorkspace, { isChallengeActive: true, isCodePanelOpen: true });
+      showToast('Starter code restored.', 'info');
+    } catch (err) {
+      console.error('Failed to reset challenge starter blocks:', err);
+    }
+  }, [activeChallenge, currentLanguage, mainWorkspace, padWorkspaceViewport, showToast]);
+
+  const handleExitChallenge = useCallback(() => {
+    setActiveChallenge(null);
+    activeChallengeRef.current = null;
+    setChallengeResult(null);
+    setExternalStageSession(null);
+    if (mainWorkspace) {
+      const snapshot = sandboxSnapshotRef.current;
+      sandboxSnapshotRef.current = null;
       try {
-        const freshCode = generateCode(mainWorkspace, currentLanguage);
-        setCode(freshCode);
-      } catch (e) {
-        console.error('Code generation error after clearing:', e);
+        if (snapshot?.xml && snapshot.xml.includes('<block')) {
+          const xmlDom = globalThis.Blockly.utils.xml.textToDom(snapshot.xml);
+          globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xmlDom, mainWorkspace);
+          setBlockCount(mainWorkspace.getAllBlocks(false).length);
+          padWorkspaceViewport(mainWorkspace, { isChallengeActive: false });
+        } else {
+          mainWorkspace.clear();
+          setBlockCount(0);
+        }
+        mainWorkspace.clearUndo?.();
+        setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+      } catch (err) {
+        console.error('Failed to restore workspace on challenge exit:', err);
+        mainWorkspace.clear();
+        setBlockCount(0);
       }
     }
-  };
+  }, [currentLanguage, mainWorkspace, padWorkspaceViewport]);
 
-  const handleCapture = async () => {
-    const success = await captureWorkspaceScreenshot(
-      '.blockly-container',
-      `code-asthram-${currentLanguage}-workspace.png`,
-      ['.code-panel', '.code-execution-modal-overlay']
-    );
-    if (success) {
-      showToast('Workspace screenshot downloaded!', 'success');
+  const handleGoHome = useCallback(() => {
+    setShowPlayHub(false);
+    setShowTemplatesModal(false);
+    setShowTutorials(false);
+    setShowCommandPalette(false);
+    setShowProjectLibrary(false);
+    setActiveTutorial(null);
+    if (activeChallengeRef.current) {
+      handleExitChallenge();
+    } else if (mainWorkspace) {
+      padWorkspaceViewport(mainWorkspace);
     }
-  };
+  }, [handleExitChallenge, mainWorkspace, padWorkspaceViewport]);
 
+  const handleClearChallengeWorkspace = useCallback(() => {
+    if (!activeChallenge || !mainWorkspace) return;
+    mainWorkspace.clear();
+    mainWorkspace.clearUndo?.();
+    setBlockCount(0);
+    setChallengeResult(null);
+    setExternalStageSession(null);
+    const targetLang = currentLanguage === 'java' ? 'python' : currentLanguage;
+    setCode(generateCodeForWorkspace(mainWorkspace, targetLang));
+    showToast('Level canvas cleared.', 'info');
+  }, [activeChallenge, currentLanguage, mainWorkspace, showToast]);
 
-  // Gracefully transition between programming environments
-  const triggerTransition = (targetLanguage, customMessage, callback) => {
+  const handleRunChallenge = useCallback(() => {
+    if (!activeChallenge) return;
+    const activeLang = currentLanguage === 'java' ? 'python' : currentLanguage;
+    const liveCode = mainWorkspace
+      ? generateCodeForWorkspace(mainWorkspace, activeLang)
+      : code;
+    const liveCount = mainWorkspace
+      ? mainWorkspace.getAllBlocks(false).length
+      : blockCount;
+    if (liveCode !== code) setCode(liveCode);
+
+    const evaluation = evaluateChallengeSolution(
+      activeChallenge,
+      liveCode,
+      activeLang,
+      liveCount
+    );
+    setChallengeResult(evaluation);
+    setExternalStageSession({ ...evaluation.sim, runStamp: Date.now() });
+    setIsCollapsed(false);
+    requestAnimationFrame(() => codePanelRef.current?.openStage?.());
+    if (evaluation.passed) {
+      saveChallengeWin(activeChallenge.id, evaluation.stars);
+      playSuccessChime();
+    }
+  }, [activeChallenge, mainWorkspace, code, currentLanguage, blockCount]);
+
+  const handleRunFromToolbar = useCallback(() => {
+    if (activeChallenge) {
+      handleRunChallenge();
+      return;
+    }
+    if (isCollapsed) {
+      setIsCollapsed(false);
+      if (typeof window !== 'undefined' && window.innerWidth <= 960) {
+        setIsToolboxCollapsed(true);
+      }
+    }
+    if (runtimeCapability.tier === 'local-ide') {
+      requestAnimationFrame(() => {
+        codePanelRef.current?.openLocalIdeGuide?.();
+      });
+      return;
+    }
+    requestAnimationFrame(() => {
+      codePanelRef.current?.runCode?.();
+    });
+  }, [activeChallenge, handleRunChallenge, isCollapsed, runtimeCapability.tier]);
+
+  const handleLocateCodeLine = useCallback(
+    (lineText, options = {}) => {
+      if (!mainWorkspace) return;
+      const focusBlock = options.focusBlock !== false;
+      const matchedBlock = findMatchingBlockForCodeLine(mainWorkspace, lineText);
+      if (!matchedBlock) return;
+      if (focusBlock) {
+        panBlockIntoSafeView(mainWorkspace, matchedBlock, {
+          isToolboxCollapsed: isToolboxCollapsedRef.current || Boolean(activeChallenge),
+          isCodePanelOpen: !isCollapsedRef.current,
+        });
+        matchedBlock.select?.();
+      }
+      const svgRoot = matchedBlock.getSvgRoot?.();
+      if (svgRoot) {
+        mainWorkspace
+          .getAllBlocks(false)
+          .forEach((b) => b.getSvgRoot?.()?.classList?.remove('blockly-trace-highlight'));
+        svgRoot.classList.add('blockly-trace-highlight');
+        if (traceTimerRef.current) clearTimeout(traceTimerRef.current);
+        traceTimerRef.current = setTimeout(() => {
+          svgRoot.classList.remove('blockly-trace-highlight');
+        }, 1200);
+      }
+    },
+    [mainWorkspace, activeChallenge]
+  );
+
+  // Global keyboard shortcuts (Ctrl/Cmd+Enter Run, Ctrl/Cmd+K Command Palette, Ctrl/Cmd+B Code Panel, Ctrl/Cmd+\ Toolbox)
+  useEffect(() => {
+    const handleGlobalKeys = (e) => {
+      if (e.isComposing || e.keyCode === 229) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key === 'Enter') {
+        e.preventDefault();
+        handleRunFromToolbar();
+      } else if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCommandPalette((prev) => !prev);
+      } else if (mod && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        setIsCollapsed((prev) => !prev);
+      } else if (mod && e.key === '\\') {
+        e.preventDefault();
+        setIsToolboxCollapsed((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeys);
+    return () => window.removeEventListener('keydown', handleGlobalKeys);
+  }, [handleRunFromToolbar]);
+
+  const triggerTransition = useCallback((targetLanguage, customMessage, callback) => {
+    transitionTimersRef.current.forEach(clearTimeout);
+    transitionTimersRef.current = [];
+
     setTransitionState({
       isVisible: true,
       targetLanguage,
       customMessage,
     });
 
-    // Execute state and workspace transformations at peak of backdrop blur
-    setTimeout(() => {
+    const t1 = setTimeout(() => {
       try {
         callback?.();
       } catch (err) {
@@ -247,25 +764,27 @@ export default function App() {
       }
     }, 180);
 
-    // Gracefully dismiss loader
-    setTimeout(() => {
+    const t2 = setTimeout(() => {
       setTransitionState((prev) => ({ ...prev, isVisible: false }));
     }, 560);
-  };
 
-  const handleSelectTutorial = (tutorial) => {
+    transitionTimersRef.current = [t1, t2];
+  }, []);
+
+  const handleSelectTutorial = useCallback((tutorial) => {
     if (!tutorial) return;
     const targetLanguage = tutorial.language || currentLanguage;
     if (targetLanguage !== currentLanguage) {
       triggerTransition(
         targetLanguage,
         `Configuring ${targetLanguage.charAt(0).toUpperCase() + targetLanguage.slice(1)} for "${tutorial.title}"`,
-        () => {
+        async () => {
+          await ensureLanguageModules(targetLanguage, { proMode });
           setCurrentLanguage(targetLanguage);
           window._currentLanguage = targetLanguage;
           if (mainWorkspace) {
             try {
-              const newToolboxConfig = getToolboxConfig(targetLanguage);
+              const newToolboxConfig = getToolboxConfig(targetLanguage, { proMode });
               mainWorkspace.updateToolbox(newToolboxConfig);
             } catch (err) {
               console.error("Error updating toolbox for tutorial language:", err);
@@ -279,186 +798,528 @@ export default function App() {
       setActiveTutorial(tutorial);
       setShowTutorials(false);
     }
-  };
+  }, [currentLanguage, mainWorkspace, triggerTransition]);
 
-  const handleLoadTemplate = (template) => {
+  const handleLoadTemplate = useCallback((template) => {
     if (!mainWorkspace || !template) return;
 
     const targetLanguage = template.language || currentLanguage;
     const isLanguageSwitch = targetLanguage !== currentLanguage;
 
-    const performLoad = () => {
+    const performLoad = async () => {
+      try {
+        await ensureLanguageModules(targetLanguage, { proMode: true });
+      } catch (err) {
+        console.warn('Template module preload warning:', err);
+      }
       if (isLanguageSwitch) {
         setCurrentLanguage(targetLanguage);
         window._currentLanguage = targetLanguage;
         try {
-          const newToolboxConfig = getToolboxConfig(targetLanguage);
+          const newToolboxConfig = getToolboxConfig(targetLanguage, { proMode });
           mainWorkspace.updateToolbox(newToolboxConfig);
         } catch (err) {
           console.error("Error updating toolbox on template load:", err);
         }
       }
 
-      const onFinishedLoading = () => {
+      const handleFinishedLoading = (event) => {
+        if (event.type !== globalThis.Blockly.Events.FINISHED_LOADING) return;
         try {
-          const newCode = generateCode(mainWorkspace, targetLanguage);
-          setCode(newCode);
+          setCode(generateCodeForWorkspace(mainWorkspace, targetLanguage));
         } catch (e) {
           console.error('Code generation error after load:', e);
-          showToast("Code generation failed after loading template.");
+          showToast("Code generation failed after loading template.", 'error');
         } finally {
-          mainWorkspace.removeChangeListener(onFinishedLoading);
+          mainWorkspace.removeChangeListener(handleFinishedLoading);
         }
       };
 
-      mainWorkspace.addChangeListener(event => {
-        if (event.type === globalThis.Blockly.Events.FINISHED_LOADING) {
-          onFinishedLoading();
-        }
-      });
+      mainWorkspace.addChangeListener(handleFinishedLoading);
 
       try {
         const xml = globalThis.Blockly.utils.xml.textToDom(template.workspaceXml);
         globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xml, mainWorkspace);
+        padWorkspaceViewport(mainWorkspace);
         setShowTemplatesModal(false);
       } catch (e) {
         console.error("Error loading template XML:", e);
-        showToast("Failed to load template: Invalid XML");
-        mainWorkspace.removeChangeListener(onFinishedLoading);
+        showToast("Failed to load template: Invalid XML", 'error');
+        mainWorkspace.removeChangeListener(handleFinishedLoading);
       }
     };
 
-    if (isLanguageSwitch) {
-      triggerTransition(
-        targetLanguage,
-        `Loading "${template.title}" (${targetLanguage.toUpperCase()})`,
-        performLoad
-      );
-    } else {
-      performLoad();
-    }
-  };
+    const performTemplateOpen = () => {
+      if (isLanguageSwitch) {
+        triggerTransition(
+          targetLanguage,
+          `Loading "${template.title}" (${targetLanguage.toUpperCase()})`,
+          performLoad
+        );
+      } else {
+        performLoad();
+      }
+    };
 
-  // Handler: Language change
-  const handleLanguageChange = (newLanguage) => {
+    const curCount = mainWorkspace.getAllBlocks(false).length;
+    if (curCount > 0 && !activeChallengeRef.current) {
+      setShowTemplatesModal(false);
+      setPendingConfirm({
+        title: `Load "${template.title}"?`,
+        message: `Your canvas currently has ${curCount} block${curCount === 1 ? '' : 's'}. Loading this template will replace them.`,
+        confirmLabel: 'Load Template',
+        variant: 'danger',
+        onConfirm: () => {
+          setPendingConfirm(null);
+          performTemplateOpen();
+        },
+      });
+    } else {
+      performTemplateOpen();
+    }
+  }, [currentLanguage, mainWorkspace, padWorkspaceViewport, proMode, showToast, triggerTransition]);
+
+  const handleLanguageChange = useCallback((newLanguage) => {
     if (newLanguage === currentLanguage) return;
+    if (newLanguage === 'java' && activeChallengeRef.current) {
+      showToast('Play Lab missions run in Python or JavaScript.', 'info');
+      return;
+    }
 
     triggerTransition(
       newLanguage,
       `Switching to ${newLanguage.charAt(0).toUpperCase() + newLanguage.slice(1)} Environment`,
-      () => {
-        // Reset tutorial state to prevent cross-language mismatch
+      async () => {
+        await ensureLanguageModules(newLanguage, { proMode });
         setActiveTutorial(null);
         setShowTutorials(false);
         setShowTemplatesModal(false);
-
         setCurrentLanguage(newLanguage);
 
         if (mainWorkspace) {
           try {
-            // Clear all blocks from previous language to give a fresh workspace
             mainWorkspace.clear();
             if (mainWorkspace.hideChaff) {
               mainWorkspace.hideChaff();
             }
             window._currentLanguage = newLanguage;
-            const newToolboxConfig = getToolboxConfig(newLanguage);
+            const newToolboxConfig = getToolboxConfig(newLanguage, { proMode });
             mainWorkspace.updateToolbox(newToolboxConfig);
-            const newCode = generateCode(mainWorkspace, newLanguage);
-            setCode(newCode);
+            setCode(generateCodeForWorkspace(mainWorkspace, newLanguage));
           } catch (err) {
             console.error("Error changing language workspace:", err);
           }
         }
       }
     );
-  };
+  }, [currentLanguage, mainWorkspace, triggerTransition]);
 
-  // Handler: Fundamentals mode toggle
-  const handleToggleFundamentalsMode = () => {
-    const newMode = !isFundamentalsMode;
-    setIsFundamentalsMode(newMode);
+  useEffect(() => {
+    if (!mainWorkspace) return;
+    if (isToolboxCollapsed) {
+      mainWorkspace.hideChaff?.();
+    }
+    const raf = requestAnimationFrame(() => {
+      globalThis.Blockly?.svgResize?.(mainWorkspace);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [isToolboxCollapsed, mainWorkspace]);
 
-    showToast(
-      newMode
-        ? 'Fundamentals Mode ON - Showing basic blocks only'
-        : 'Fundamentals Mode OFF - All blocks available',
-      'info'
-    );
-  };
+  const toggleCollapsed = useCallback(() => {
+    setIsCollapsed((prev) => {
+      const next = !prev;
+      if (!next && typeof window !== 'undefined' && window.innerWidth <= 960) {
+        setIsToolboxCollapsed(true);
+      }
+      return next;
+    });
+  }, []);
+  const toggleToolbox = useCallback(() => {
+    setIsToolboxCollapsed((prev) => {
+      const next = !prev;
+      if (!next && typeof window !== 'undefined' && window.innerWidth <= 960) {
+        setIsCollapsed(true);
+      }
+      return next;
+    });
+  }, []);
+  const toggleSplitView = useCallback(() => {
+    setIsSplitView((prev) => !prev);
+    setIsCollapsed(false);
+  }, []);
+  const toggleTutorials = useCallback(() => setShowPlayHub((prev) => !prev), []);
+  const openTemplatesModal = useCallback(() => setShowTemplatesModal(true), []);
 
-  const showToast = (message, type = 'info') => {
-    setToast({ visible: true, message, type });
-    setTimeout(() => setToast({ visible: false, message: '', type: 'info' }), 3000);
-  };
+  const activeCodeLine = useMemo(() => {
+    if (!selectedBlock || !code) return null;
+    return findCodeLineForBlock(selectedBlock, code)?.lineNumber || null;
+  }, [selectedBlock, code]);
+
+  const insertBlockOnCanvas = useCallback(
+    (blockType, label) => {
+      if (!mainWorkspace || !blockType) return;
+      const BlocklyNS = globalThis.Blockly;
+      if (!BlocklyNS?.Blocks?.[blockType]) {
+        showToast(`Block "${label || blockType}" is not registered for this toolbox.`, 'info');
+        return;
+      }
+      try {
+        const block = mainWorkspace.newBlock(blockType);
+        block.initSvg?.();
+        block.render?.();
+        const scale = mainWorkspace.scale || 0.85;
+        const abs = mainWorkspace.getMetricsManager?.()?.getAbsoluteMetrics?.();
+        const absLeft = Number.isFinite(abs?.left) ? abs.left : 224;
+        const offset = computeNextInsertPosition(insertCountRef.current++);
+        const safeScreenX = (isToolboxCollapsedRef.current ? 72 : 284) + offset.dx;
+        const safeScreenY = 120 + offset.dy;
+        const wx = (safeScreenX - absLeft - (mainWorkspace.scrollX || 0)) / scale;
+        const wy = (safeScreenY - (mainWorkspace.scrollY || 0)) / scale;
+        block.moveBy?.(Math.round(wx), Math.round(wy));
+        panBlockIntoSafeView(mainWorkspace, block, {
+          isToolboxCollapsed: isToolboxCollapsedRef.current,
+          isCodePanelOpen: !isCollapsedRef.current,
+        });
+        block.select?.();
+        setSelectedBlock(block);
+        showToast(`Inserted ${label || blockType}`, 'success');
+      } catch (err) {
+        console.error('Failed to insert block from command palette:', err);
+        showToast('Could not insert block onto workspace.', 'error');
+      }
+    },
+    [mainWorkspace, showToast]
+  );
+
+  const handleExecutePaletteItem = useCallback(
+    (item) => {
+      if (!item) return;
+      if (item.category === 'Block') {
+        insertBlockOnCanvas(item.blockType, item.label);
+      } else if (item.category === 'Language' && item.language) {
+        handleLanguageChange(item.language);
+      } else if (item.category === 'Template' && item.template) {
+        handleLoadTemplate(item.template);
+      } else if (item.category === 'Tutorial' && item.tutorial) {
+        handleSelectTutorial(item.tutorial);
+      } else if (item.category === 'Project' && item.project) {
+        handleLoadProjectSnapshot(item.project);
+      } else if (item.category === 'Play Lab' && item.challenge) {
+        handleSelectChallenge(item.challenge);
+      } else if (item.category === 'Action') {
+        switch (item.actionId) {
+          case 'run':
+            handleRunFromToolbar();
+            break;
+          case 'open-play-hub':
+            setShowPlayHub(true);
+            break;
+          case 'capture-png':
+            handleCapture('png');
+            break;
+          case 'capture-svg':
+            handleCapture('svg');
+            break;
+          case 'download-code':
+            downloadFile();
+            break;
+          case 'fit-canvas':
+            fitWorkspaceToView(mainWorkspace, {
+              isToolboxCollapsed: isToolboxCollapsedRef.current,
+              isCodePanelOpen: !isCollapsedRef.current,
+              isChallengeActive: Boolean(activeChallengeRef.current),
+            });
+            break;
+          case 'tidy':
+            if (
+              arrangeWorkspaceBlocks(mainWorkspace, {
+                isToolboxCollapsed: isToolboxCollapsedRef.current,
+                isCodePanelOpen: !isCollapsedRef.current,
+                isChallengeActive: Boolean(activeChallengeRef.current),
+              })
+            ) {
+              showToast('Blocks arranged into clean grid', 'info');
+            }
+            break;
+          case 'toggle-toolbox':
+            toggleToolbox();
+            break;
+          case 'toggle-code':
+            toggleCollapsed();
+            break;
+          case 'toggle-split':
+            toggleSplitView();
+            break;
+          case 'toggle-theme':
+            toggleTheme();
+            break;
+          case 'toggle-comfort':
+            toggleComfortMode();
+            break;
+          case 'open-templates':
+            setShowTemplatesModal(true);
+            break;
+          case 'open-tutorials':
+            setShowTutorials(true);
+            break;
+          case 'open-projects':
+            setShowProjectLibrary(true);
+            break;
+          default:
+            break;
+        }
+      }
+    },
+    [
+      downloadFile,
+      handleCapture,
+      handleLanguageChange,
+      handleLoadProjectSnapshot,
+      handleLoadTemplate,
+      handleRunFromToolbar,
+      handleSelectChallenge,
+      handleSelectTutorial,
+      insertBlockOnCanvas,
+      mainWorkspace,
+      showToast,
+      toggleCollapsed,
+      toggleSplitView,
+      toggleToolbox,
+    ]
+  );
 
   return (
-    <>
+    <MotionConfig reducedMotion="user">
+      <a href="#workspace-main" className="skip-link">
+        Skip to workspace
+      </a>
       <Toolbar
-        onSave={saveWorkspaceXML}
-        onLoad={loadWorkspaceXML}
-        onNew={newWorkspace}
-        onCapture={handleCapture}
-        onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
+        onRun={handleRunFromToolbar}
+        runtimeCapability={runtimeCapability}
+        onToggleCollapse={toggleCollapsed}
         isCollapsed={isCollapsed}
-        onToggleTutorials={() => setShowTutorials(!showTutorials)}
-        onToggleTemplates={() => setShowTemplatesModal(true)}
+        onToggleToolbox={toggleToolbox}
+        isToolboxCollapsed={isToolboxCollapsed}
+        isChallengeActive={Boolean(activeChallenge)}
+        isTutorialActive={Boolean(activeTutorial)}
+        onGoHome={handleGoHome}
+        onToggleTutorials={toggleTutorials}
+        onToggleTemplates={openTemplatesModal}
+        onOpenCommandPalette={() => setShowCommandPalette(true)}
         currentLanguage={currentLanguage}
         onLanguageChange={handleLanguageChange}
       />
-      <div className="main-layout toolbox-visible">
+      <main
+        id="workspace-main"
+        className={[
+          'main-layout',
+          isToolboxCollapsed ? 'toolbox-collapsed' : 'toolbox-visible',
+          isCollapsed ? 'code-panel-collapsed' : 'code-panel-open',
+          isFlyoutOpen ? 'flyout-open' : 'flyout-closed',
+          activeChallenge ? 'in-challenge' : 'in-sandbox',
+        ].join(' ')}
+        tabIndex={-1}
+      >
         <div className="blockly-container">
-          <BlocklyEditor
-            onCodeChange={setCode}
-            toolboxConfig={toolboxConfig}
-            onWorkspaceCreated={setMainWorkspace}
-          />
-          <CodePanel
-            code={code}
-            isCollapsed={isCollapsed}
-            onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
-            onDownload={downloadFile}
-            currentLanguage={currentLanguage}
-          />
+          <StudioBackdrop currentLanguage={currentLanguage} />
+          {startupModulesReady && (
+            <BlocklyEditor
+              onCodeChange={setCode}
+              toolboxConfig={toolboxConfig}
+              onWorkspaceCreated={setMainWorkspace}
+              onWorkspaceStats={handleWorkspaceStats}
+              onCanvasMetaChange={setCanvasMeta}
+              onSelectBlock={setSelectedBlock}
+              onFlyoutChange={setIsFlyoutOpen}
+              isToolboxCollapsed={isToolboxCollapsed}
+              isCodePanelOpen={!isCollapsed}
+              isChallengeActive={Boolean(activeChallenge)}
+            />
+          )}
+          {blockCount === 0 && !activeTutorial && !activeChallenge && !onboardingDismissed && (
+            <WorkspaceOnboarding
+              currentLanguage={currentLanguage}
+              onOpenTemplates={openTemplatesModal}
+              onOpenTutorials={toggleTutorials}
+              onDismiss={() => setOnboardingDismissed(true)}
+            />
+          )}
+          <div className="workspace-bottom-rail">
+            <CanvasControlPill
+              workspace={mainWorkspace}
+              zoomScale={canvasMeta.scale}
+              canUndo={canvasMeta.canUndo}
+              canRedo={canvasMeta.canRedo}
+              isToolboxCollapsed={isToolboxCollapsed}
+              isCodePanelOpen={!isCollapsed}
+              isChallengeActive={Boolean(activeChallenge)}
+              onStatusToast={showToast}
+            />
+            <StudioDock
+              onNew={newWorkspace}
+              onSave={saveWorkspaceXML}
+              onLoad={loadWorkspaceXML}
+              onOpenLibrary={() => setShowProjectLibrary(true)}
+              onCapture={handleCapture}
+              onOpenShortcuts={() => setShowShortcutsModal(true)}
+              proMode={proMode}
+              onToggleProMode={toggleProMode}
+            />
+          </div>
+          <Suspense fallback={null}>
+            <CodePanel
+              ref={codePanelRef}
+              code={code}
+              isCollapsed={isCollapsed}
+              onToggleCollapse={toggleCollapsed}
+              onDownload={downloadFile}
+              currentLanguage={currentLanguage}
+              runtimeCapability={runtimeCapability}
+              onLocateCodeLine={handleLocateCodeLine}
+              activeCodeLine={activeCodeLine}
+              isSplitView={isSplitView}
+              onToggleSplitView={toggleSplitView}
+              activeChallenge={activeChallenge}
+              externalStageSession={externalStageSession}
+              challengeBlockCount={blockCount}
+              challengeResult={challengeResult}
+              hasNextChallenge={(() => {
+                if (!activeChallenge) return false;
+                const all = getAllChallenges();
+                const idx = all.findIndex((c) => c.id === activeChallenge.id);
+                return idx >= 0 && idx < all.length - 1;
+              })()}
+              onRunChallenge={handleRunChallenge}
+              onResetChallenge={handleResetChallengeStarter}
+              onClearChallenge={handleClearChallengeWorkspace}
+              onNextChallenge={() => {
+                if (!activeChallenge) return;
+                const all = getAllChallenges();
+                const idx = all.findIndex((c) => c.id === activeChallenge.id);
+                if (idx >= 0 && idx < all.length - 1) {
+                  handleSelectChallenge(all[idx + 1]);
+                }
+              }}
+              onExitChallenge={handleExitChallenge}
+            />
+          </Suspense>
         </div>
+        {showPlayHub && (
+          <Suspense fallback={null}>
+            <ChallengeHubModal
+              initialPackId={activeChallenge?.packId}
+              onSelectChallenge={handleSelectChallenge}
+              onOpenGuidedTutorials={() => {
+                setShowPlayHub(false);
+                setShowTutorials(true);
+              }}
+              onClose={() => setShowPlayHub(false)}
+            />
+          </Suspense>
+        )}
         {FEATURE_FLAGS.feature_tutorials && activeTutorial && (
-          <TutorialController
-            tutorial={activeTutorial}
-            workspace={mainWorkspace}
-            onClose={() => setActiveTutorial(null)}
-            onExploreMore={() => setShowTutorials(true)}
-          />
+          <Suspense fallback={null}>
+            <TutorialController
+              tutorial={activeTutorial}
+              workspace={mainWorkspace}
+              isToolboxCollapsed={isToolboxCollapsed}
+              isCodePanelOpen={!isCollapsed}
+              onClose={() => setActiveTutorial(null)}
+              onExploreMore={() => setShowTutorials(true)}
+            />
+          </Suspense>
         )}
         {FEATURE_FLAGS.feature_tutorials && showTutorials && !activeTutorial && (
-          <TutorialsList
-            tutorials={getTutorialsForLanguage(currentLanguage)}
-            onSelectTutorial={handleSelectTutorial}
-            onClose={() => setShowTutorials(false)}
-            currentLanguage={currentLanguage}
-          />
+          <Suspense fallback={null}>
+            <TutorialsList
+              tutorials={getTutorialsForLanguage(currentLanguage)}
+              onSelectTutorial={handleSelectTutorial}
+              onClose={() => setShowTutorials(false)}
+              currentLanguage={currentLanguage}
+            />
+          </Suspense>
         )}
         {showTemplatesModal && (
-          <TemplatesList
-            onSelectTemplate={handleLoadTemplate}
-            onClose={() => setShowTemplatesModal(false)}
-            currentLanguage={currentLanguage}
-          />
+          <Suspense fallback={null}>
+            <TemplatesList
+              onSelectTemplate={handleLoadTemplate}
+              onClose={() => setShowTemplatesModal(false)}
+              currentLanguage={currentLanguage}
+            />
+          </Suspense>
         )}
-        {/* Global Toast Notification */}
+        <ConfirmDialog
+          isOpen={showClearConfirm || Boolean(pendingConfirm)}
+          title={pendingConfirm?.title || 'Start a Fresh Workspace?'}
+          message={
+            pendingConfirm?.message ||
+            'Your current blocks on the canvas will be cleared. You can export XML first if you want to keep this version.'
+          }
+          confirmLabel={pendingConfirm?.confirmLabel || 'Clear Workspace'}
+          cancelLabel="Keep Blocks"
+          variant={pendingConfirm?.variant || 'danger'}
+          onConfirm={() => {
+            if (pendingConfirm?.onConfirm) {
+              pendingConfirm.onConfirm();
+            } else {
+              confirmClearWorkspace();
+            }
+          }}
+          onCancel={() => {
+            setShowClearConfirm(false);
+            setPendingConfirm(null);
+          }}
+        />
+        <ShortcutsModal
+          isOpen={showShortcutsModal}
+          onClose={() => setShowShortcutsModal(false)}
+        />
+        {showCommandPalette && (
+          <Suspense fallback={null}>
+            <CommandPaletteModal
+              isOpen={showCommandPalette}
+              onClose={() => setShowCommandPalette(false)}
+              currentLanguage={currentLanguage}
+              isChallengeActive={Boolean(activeChallenge)}
+              onExecuteItem={handleExecutePaletteItem}
+            />
+          </Suspense>
+        )}
+        {showProjectLibrary && (
+          <Suspense fallback={null}>
+            <ProjectLibraryModal
+              isOpen={showProjectLibrary}
+              onClose={() => setShowProjectLibrary(false)}
+              currentLanguage={currentLanguage}
+              onGetWorkspaceXml={getCurrentWorkspaceXmlText}
+              onLoadProjectData={handleLoadProjectSnapshot}
+              onImportXmlFile={() => document.getElementById('load-input')?.click()}
+              onExportXmlFile={saveWorkspaceXML}
+              onToast={showToast}
+            />
+          </Suspense>
+        )}
         <ToastNotification
           visible={toast.visible}
           message={toast.message}
           type={toast.type || 'info'}
           onClose={() => setToast({ visible: false, message: '', type: 'info' })}
         />
-      </div>
+      </main>
 
-      {/* Modern Graceful Language Transition Loader */}
+      <p className="sr-only" aria-live="polite">
+        {toast.visible
+          ? toast.message
+          : activeChallenge
+          ? `Active mission ${activeChallenge.title}`
+          : `${currentLanguage} workspace with ${blockCount} blocks at ${Math.round((canvasMeta.scale || 0.85) * 100)} percent zoom.`}
+      </p>
+
       <WorkspaceTransitionLoader
         isVisible={transitionState.isVisible}
         targetLanguage={transitionState.targetLanguage}
         customMessage={transitionState.customMessage}
       />
-    </>
+    </MotionConfig>
   );
 }

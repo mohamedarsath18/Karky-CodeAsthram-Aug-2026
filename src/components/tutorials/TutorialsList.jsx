@@ -1,27 +1,31 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  FiX,
-  FiPlay,
-  FiClock,
-  FiAward,
-  FiBookOpen,
-  FiCheckCircle,
-  FiLayers,
-  FiSearch,
-} from 'react-icons/fi';
-import { SiPython, SiJavascript } from 'react-icons/si';
-import { FaJava } from 'react-icons/fa6';
+  CloseIcon,
+  HeroRunPlayIcon,
+  ClockIcon,
+  AwardIcon,
+  TutorialsIcon,
+  CheckCircleIcon,
+  TemplatesIcon,
+  SearchIcon,
+  LangBadgeIcon,
+} from '../icons/StudioIcons';
 import {
   PYTHON_TUTORIALS,
   JAVASCRIPT_TUTORIALS,
   JAVA_TUTORIALS,
 } from '../../tutorials';
+import { getDifficultyColor, renderLangIcon } from '../../utils/uiHelpers';
+import { useModalDialog } from '../../utils/useModalDialog';
+import { getAllTutorialProgress } from '../../utils/workspaceStorage';
 
 const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage = 'python' }) => {
   const [selectedLanguage, setSelectedLanguage] = useState(currentLanguage || 'all');
   const [selectedDifficulty, setSelectedDifficulty] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
+  const progressById = useMemo(() => getAllTutorialProgress(), []);
+  const dialogRef = useModalDialog({ isOpen: true, onClose, allowDismiss: true });
 
   const allTutorials = useMemo(() => {
     return [
@@ -37,16 +41,6 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
     }
   }, [currentLanguage]);
 
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape' && onClose) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onClose]);
-
   const filteredTutorials = useMemo(() => {
     return allTutorials.filter(tut => {
       const matchesLang = selectedLanguage === 'all' || tut.language === selectedLanguage;
@@ -58,75 +52,30 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
     });
   }, [allTutorials, selectedLanguage, selectedDifficulty, searchTerm]);
 
-  const modalVariants = {
-    hidden: { opacity: 0, scale: 0.97, y: 12 },
-    visible: { opacity: 1, scale: 1, y: 0 },
-    exit: { opacity: 0, scale: 0.97, y: 12 },
-  };
-
-  const getDifficultyColor = (diff) => {
-    switch (diff?.toLowerCase()) {
-      case 'beginner':
-        return { bg: 'rgba(34, 197, 94, 0.12)', border: 'rgba(34, 197, 94, 0.25)', text: '#4ade80' };
-      case 'intermediate':
-        return { bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.25)', text: '#facc15' };
-      case 'advanced':
-        return { bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.25)', text: '#f87171' };
-      default:
-        return { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.25)', text: '#38bdf8' };
-    }
-  };
-
-  const renderLangIcon = (lang) => {
-    switch (lang?.toLowerCase()) {
-      case 'python':
-        return <SiPython className="lang-vector-icon python" />;
-      case 'javascript':
-        return <SiJavascript className="lang-vector-icon javascript" />;
-      case 'java':
-        return <FaJava className="lang-vector-icon java" />;
-      default:
-        return <FiBookOpen className="lang-vector-icon" />;
-    }
-  };
-
   return (
-    <div
-      className="tutorials-modal-overlay"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      closedby="any"
       aria-labelledby="tutorials-modal-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && onClose) {
-          onClose();
-        }
-      }}
+      className="native-modal-dialog tutorials-hub-modal"
     >
-      <motion.div
-        className="tutorials-hub-modal"
-        variants={modalVariants}
-        initial="hidden"
-        animate="visible"
-        exit="exit"
-        transition={{ duration: 0.2, ease: 'easeOut' }}
-      >
-        {/* Header */}
-        <div className="tutorials-hub-header">
-          <div className="hub-title-group">
-            <div className="hub-title-badge">
-              <FiBookOpen className="hub-title-icon" />
-              <h2 id="tutorials-modal-title">Interactive Tutorials</h2>
-            </div>
-            <p className="hub-subtitle">
-              Structured step-by-step interactive lessons covering core programming constructs.
-            </p>
+      {/* Header */}
+      <div className="tutorials-hub-header">
+        <div className="hub-title-group">
+          <div className="hub-title-badge">
+            <TutorialsIcon size={20} className="hub-title-icon" />
+            <h1 id="tutorials-modal-title">Interactive Tutorials</h1>
           </div>
-          {onClose && (
-            <button onClick={onClose} className="hub-close-btn" aria-label="Close tutorials">
-              <FiX />
-            </button>
-          )}
+          <p className="hub-subtitle">
+            Structured step-by-step interactive lessons covering core programming constructs.
+          </p>
         </div>
+        {onClose && (
+          <button type="button" onClick={onClose} className="hub-close-btn" aria-label="Close tutorials">
+            <CloseIcon size={16} />
+          </button>
+        )}
+      </div>
 
         {/* Navigation & Tabs */}
         <div className="hub-nav-bar">
@@ -135,7 +84,7 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
               className={`hub-lang-tab ${selectedLanguage === 'all' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('all')}
             >
-              <FiLayers className="tab-icon" />
+              <TemplatesIcon size={15} className="tab-icon" />
               <span>All Tutorials</span>
               <span className="hub-count-pill">{allTutorials.length}</span>
             </button>
@@ -143,7 +92,7 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
               className={`hub-lang-tab ${selectedLanguage === 'python' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('python')}
             >
-              <SiPython className="tab-icon python" />
+              <LangBadgeIcon language="python" size={15} className="tab-icon python" />
               <span>Python</span>
               <span className="hub-count-pill">{PYTHON_TUTORIALS.length}</span>
             </button>
@@ -151,7 +100,7 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
               className={`hub-lang-tab ${selectedLanguage === 'javascript' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('javascript')}
             >
-              <SiJavascript className="tab-icon javascript" />
+              <LangBadgeIcon language="javascript" size={15} className="tab-icon javascript" />
               <span>JavaScript</span>
               <span className="hub-count-pill">{JAVASCRIPT_TUTORIALS.length}</span>
             </button>
@@ -159,7 +108,7 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
               className={`hub-lang-tab ${selectedLanguage === 'java' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('java')}
             >
-              <FaJava className="tab-icon java" />
+              <LangBadgeIcon language="java" size={15} className="tab-icon java" />
               <span>Java</span>
               <span className="hub-count-pill">{JAVA_TUTORIALS.length}</span>
             </button>
@@ -167,17 +116,24 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
 
           <div className="hub-search-controls">
             <div className="hub-search-box">
-              <FiSearch className="hub-search-icon" />
+              <SearchIcon size={15} className="hub-search-icon" />
               <input
                 type="text"
+                aria-label="Search tutorials"
+                autoFocus
                 placeholder="Search tutorials..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="hub-search-input"
               />
               {searchTerm && (
-                <button onClick={() => setSearchTerm('')} className="hub-search-clear">
-                  <FiX />
+                <button
+                  type="button"
+                  onClick={() => setSearchTerm('')}
+                  className="hub-search-clear"
+                  aria-label="Clear search"
+                >
+                  <CloseIcon size={14} />
                 </button>
               )}
             </div>
@@ -205,7 +161,7 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
           {filteredTutorials.length === 0 ? (
             <div className="hub-empty-state">
               <div className="empty-icon-wrap">
-                <FiSearch />
+                <SearchIcon size={24} />
               </div>
               <h3>No tutorials found</h3>
               <p>Try clearing your search query or switching to another language tab.</p>
@@ -224,6 +180,14 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
             <div className="tutorials-card-grid">
               {filteredTutorials.map((tut) => {
                 const diffStyle = getDifficultyColor(tut.difficulty);
+                const prog = progressById[tut.id];
+                const isCompleted = Boolean(prog?.completed);
+                const inProgress = Boolean(!isCompleted && prog && prog.stageIndex > 0);
+                let actionLabel = 'Start Tutorial';
+                if (isCompleted) actionLabel = 'Replay Tutorial';
+                else if (inProgress) actionLabel = `Continue (Step ${prog.stageIndex + 1})`;
+                else if (tut.language !== currentLanguage) actionLabel = `Start (${tut.language.toUpperCase()})`;
+
                 return (
                   <motion.div
                     key={tut.id}
@@ -240,19 +204,30 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
                             color: diffStyle.text,
                           }}
                         >
-                          <FiAward style={{ marginRight: '4px' }} />
+                          <AwardIcon size={13} className="badge-inline-icon" />
                           {tut.difficulty}
                         </span>
                         <span className="hub-time-badge">
-                          <FiClock style={{ marginRight: '4px' }} />
+                          <ClockIcon size={13} className="badge-inline-icon" />
                           {tut.estimatedTime}
                         </span>
                         <span className="tutorial-stages-pill">
-                          <FiLayers style={{ marginRight: '4px' }} />
+                          <TemplatesIcon size={13} className="badge-inline-icon" />
                           {tut.stages?.length || 0} Steps
                         </span>
+                        {isCompleted && (
+                          <span className="tutorial-status-pill done">
+                            <CheckCircleIcon size={13} />
+                            Done
+                          </span>
+                        )}
+                        {inProgress && (
+                          <span className="tutorial-status-pill active">
+                            {prog.stageIndex + 1}/{prog.totalStages}
+                          </span>
+                        )}
                         <span className="hub-lang-tag">
-                          {renderLangIcon(tut.language)}
+                          {renderLangIcon(tut.language, TutorialsIcon)}
                           <span>{tut.language}</span>
                         </span>
                       </div>
@@ -265,7 +240,7 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
                           <ul>
                             {tut.learningObjectives.slice(0, 2).map((obj, idx) => (
                               <li key={idx}>
-                                <FiCheckCircle className="goal-check-icon" />
+                                <CheckCircleIcon size={13} className="goal-check-icon" />
                                 <span>{obj}</span>
                               </li>
                             ))}
@@ -278,10 +253,10 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
                       <button
                         className="tutorial-start-mission-btn"
                         onClick={() => onSelectTutorial(tut)}
-                        title={tut.language !== currentLanguage ? `Starts tutorial and switches workspace to ${tut.language.toUpperCase()}` : 'Starts tutorial'}
+                        title={tut.language !== currentLanguage ? `Starts tutorial and switches workspace to ${tut.language.toUpperCase()}` : actionLabel}
                       >
-                        <FiPlay />
-                        {tut.language !== currentLanguage ? `Start (${tut.language.toUpperCase()})` : 'Start Tutorial'}
+                        <HeroRunPlayIcon size={13} />
+                        {actionLabel}
                       </button>
                     </div>
                   </motion.div>
@@ -299,13 +274,12 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
           </span>
           {onClose && (
             <button onClick={onClose} className="hub-footer-close">
-              <FiX />
+              <CloseIcon size={14} />
               Close
             </button>
           )}
         </div>
-      </motion.div>
-    </div>
+    </dialog>
   );
 };
 

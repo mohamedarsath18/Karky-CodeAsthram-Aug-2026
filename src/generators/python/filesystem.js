@@ -3,7 +3,7 @@ import { pythonGenerator as Python } from 'blockly/python';
 Python.forBlock['io_fs_open'] = function (block) {
     const path = Python.valueToCode(block, 'PATH', Python.ORDER_NONE) || "''";
     const mode = Python.valueToCode(block, 'MODE', Python.ORDER_NONE) || "'r'";
-    const varName = Python.nameDB_.getDistinctName(block.getFieldValue('VAR'), 'VARIABLE');
+    const varName = Python.nameDB_.getName(block.getFieldValue('VAR'), 'VARIABLE');
     const branch = Python.statementToCode(block, 'DO') || '  pass';
     return `with open(${path}, ${mode}) as ${varName}:\n${branch}`;
 };

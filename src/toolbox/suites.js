@@ -1,18 +1,9 @@
-import {
-  PiBracketsCurly, PiTreeStructure, PiFlowArrow, PiTextT, PiFile, PiGlobe,
-  PiDatabase, PiHourglass, PiRobot, PiCamera, PiKey,
-  PiTestTube, PiBuildings, PiPaintBrush, PiWifiHigh, PiHardDrives,
-  PiChartBar, PiFunction, PiGraph, PiBrain, PiCircuitry, PiPersonSimpleWalk,
-  PiCode
-} from "react-icons/pi";
-import { SiPandas, SiNumpy, SiPytorch, SiTensorflow, SiScikitlearn } from "react-icons/si";
 
 // SECTION 2: UNIVERSAL FUNDAMENTALS (Multi-language compatible)
 // These modules work across Python, Java, and JavaScript
 export const UNIVERSAL_MODULES = [
   {
     name: "Text",
-    icon: PiTextT,
     themeKey: "essentials",
     blocks: [
       { "type": "text_literal" },
@@ -35,7 +26,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Math",
-    icon: PiFunction,
     themeKey: "essentials",
     blocks: [
       { type: "essentials_num_literal" },
@@ -61,7 +51,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Logic",
-    icon: PiGraph,
     themeKey: "essentials",
     blocks: [
       { type: "essentials_bool_true" },
@@ -78,7 +67,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Loops",
-    icon: PiHourglass,
     themeKey: "control_computation",
     blocks: [
       { type: "controls_repeat_ext" },
@@ -94,7 +82,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "If/Else",
-    icon: PiFlowArrow,
     themeKey: "control_computation",
     blocks: [
       { type: "if_block" },
@@ -108,7 +95,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Functions",
-    icon: PiFunction,
     themeKey: "control_computation",
     blocks: [
       { type: "essentials_function_def" },
@@ -124,7 +110,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Sorting",
-    icon: PiChartBar,
     themeKey: "essentials",
     blocks: [
       { type: "sorted_block" },
@@ -142,7 +127,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Lists",
-    icon: PiTreeStructure,
     themeKey: "essentials",
     blocks: [
       { type: "essentials_list_create" },
@@ -168,7 +152,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Dictionaries",
-    icon: PiDatabase,
     themeKey: "essentials",
     blocks: [
       { type: "essentials_dict_create" },
@@ -184,7 +167,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Sets",
-    icon: PiCircuitry,
     themeKey: "essentials",
     blocks: [
       { type: "essentials_set_create" },
@@ -200,8 +182,7 @@ export const UNIVERSAL_MODULES = [
     ],
   },
   {
-    name: "Variables",
-    icon: PiKey,
+    name: "Scope & Types",
     themeKey: "essentials",
     blocks: [
       { type: "essentials_import_simple" },
@@ -217,7 +198,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Classes",
-    icon: PiBuildings,
     themeKey: "essentials",
     blocks: [
       { type: "oop_class" },
@@ -229,7 +209,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Files",
-    icon: PiFile,
     themeKey: "essentials",
     blocks: [
       { type: "essentials_log_info" },
@@ -242,7 +221,6 @@ export const UNIVERSAL_MODULES = [
   },
   {
     name: "Tools",
-    icon: PiTestTube,
     themeKey: "control_computation",
     blocks: [
       { type: "control_try_except" },
@@ -263,7 +241,6 @@ export const UNIVERSAL_MODULES = [
 export const PYTHON_MODULES = [
   {
     name: "Graphics",
-    icon: PiPaintBrush,
     themeKey: "python_graphics",
     blocks: [
       { type: "graphics_turtle_create" },
@@ -281,7 +258,6 @@ export const PYTHON_MODULES = [
   // Comprehensions - Python only
   {
     name: "Comprehensions",
-    icon: PiFlowArrow,
     themeKey: "control_computation",
     blocks: [
       { type: "control_list_comp" },
@@ -294,7 +270,6 @@ export const PYTHON_MODULES = [
   // Tuples - Python only
   {
     name: "Tuples",
-    icon: PiBracketsCurly,
     themeKey: "essentials",
     blocks: [
       { type: "essentials_tuple_create" },
@@ -313,7 +288,6 @@ export const PYTHON_MODULES = [
   // Pandas - Data Analysis (essential blocks for students)
   {
     name: "Pandas",
-    icon: SiPandas,
     themeKey: "python_pandas",
     blocks: [
       { type: "pandas_io_format_transfer" },
@@ -330,7 +304,6 @@ export const PYTHON_MODULES = [
   // NumPy - Numerical Computing
   {
     name: "NumPy",
-    icon: SiNumpy,
     themeKey: "python_numpy",
     blocks: [
       { type: "numpy_array" },
@@ -348,7 +321,6 @@ export const PYTHON_MODULES = [
   // Matplotlib - Data Visualization
   {
     name: "Matplotlib",
-    icon: PiGraph,
     themeKey: "python_matplotlib",
     blocks: [
       { type: "matplotlib_plot" },
@@ -367,7 +339,6 @@ export const PYTHON_MODULES = [
   // Scikit-learn - Machine Learning (basics for students)
   {
     name: "Scikit-learn",
-    icon: SiScikitlearn,
     themeKey: "python_sklearn",
     blocks: [
       { type: "sklearn_train_test_split" },
@@ -383,7 +354,6 @@ export const PYTHON_MODULES = [
   // Requests - HTTP/Web (for API learning)
   {
     name: "Requests",
-    icon: PiWifiHigh,
     themeKey: "python_requests",
     blocks: [
       { type: "requests_get" },
@@ -397,7 +367,6 @@ export const PYTHON_MODULES = [
 export const JAVA_MODULES = [
   {
     name: "Variables & Types",
-    icon: PiCode,
     themeKey: "java_basics",
     blocks: [
       { type: "java_var_declare" },
@@ -415,7 +384,6 @@ export const JAVA_MODULES = [
   },
   {
     name: "Control & Loops",
-    icon: PiHourglass,
     themeKey: "java_control",
     blocks: [
       { type: "java_if_else" },
@@ -434,7 +402,6 @@ export const JAVA_MODULES = [
   },
   {
     name: "Methods & Functions",
-    icon: PiFunction,
     themeKey: "java_methods",
     blocks: [
       { type: "java_method_def" },
@@ -446,7 +413,6 @@ export const JAVA_MODULES = [
   },
   {
     name: "Arrays & Lists",
-    icon: PiTreeStructure,
     themeKey: "java_collections",
     blocks: [
       { type: "java_array_create" },
@@ -466,7 +432,6 @@ export const JAVA_MODULES = [
   },
   {
     name: "Maps & Sets",
-    icon: PiDatabase,
     themeKey: "java_maps",
     blocks: [
       { type: "java_hashmap_create" },
@@ -484,7 +449,6 @@ export const JAVA_MODULES = [
   },
   {
     name: "OOP & Classes",
-    icon: PiBuildings,
     themeKey: "java_oop",
     blocks: [
       { type: "java_class_define" },
@@ -499,7 +463,6 @@ export const JAVA_MODULES = [
   },
   {
     name: "I/O & System",
-    icon: PiFile,
     themeKey: "java_io",
     blocks: [
       { type: "java_print" },
@@ -513,7 +476,6 @@ export const JAVA_MODULES = [
   },
   {
     name: "Exceptions & Utilities",
-    icon: PiTestTube,
     themeKey: "java_exceptions",
     blocks: [
       { type: "java_try_catch" },
@@ -538,7 +500,6 @@ export const JAVA_MODULES = [
 export const JAVASCRIPT_MODULES = [
   {
     name: "Variables & Types",
-    icon: PiCode,
     themeKey: "js_basics",
     blocks: [
       { type: "js_var_let" },
@@ -553,7 +514,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Operators & Logic",
-    icon: PiFunction,
     themeKey: "js_operators",
     blocks: [
       { type: "js_math_arithmetic" },
@@ -571,7 +531,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Control & Loops",
-    icon: PiHourglass,
     themeKey: "js_control",
     blocks: [
       { type: "js_if_else" },
@@ -591,7 +550,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Functions & Scope",
-    icon: PiFunction,
     themeKey: "js_functions",
     blocks: [
       { type: "js_function_decl" },
@@ -606,7 +564,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Arrays & Methods",
-    icon: PiTreeStructure,
     themeKey: "js_arrays",
     blocks: [
       { type: "js_array_create" },
@@ -623,7 +580,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Objects & JSON",
-    icon: PiBracketsCurly,
     themeKey: "js_objects",
     blocks: [
       { type: "js_object_create" },
@@ -637,7 +593,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Maps & Sets",
-    icon: PiDatabase,
     themeKey: "js_maps",
     blocks: [
       { type: "js_map_create" },
@@ -650,7 +605,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "OOP & Classes",
-    icon: PiBuildings,
     themeKey: "js_classes",
     blocks: [
       { type: "js_class_define" },
@@ -665,7 +619,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Console & I/O",
-    icon: PiFile,
     themeKey: "js_io",
     blocks: [
       { type: "js_console_log" },
@@ -678,7 +631,6 @@ export const JAVASCRIPT_MODULES = [
   },
   {
     name: "Async & Exceptions",
-    icon: PiTestTube,
     themeKey: "js_async",
     blocks: [
       { type: "js_try_catch" },
@@ -691,13 +643,83 @@ export const JAVASCRIPT_MODULES = [
   },
 ];
 
+// Visual Stage & Puzzle Sensor modules available in Core Visual mode across languages
+export const STAGE_PLAYGROUND_MODULES = [
+  {
+    name: "Stage & Turtle",
+    themeKey: "python_graphics",
+    blocks: [
+      { type: "turtle_move_turn" },
+      { type: "turtle_goto" },
+      { type: "turtle_home" },
+      { type: "turtle_pen_control" },
+      { type: "turtle_pen_color" },
+      { type: "turtle_pen_size" },
+      { type: "turtle_begin_fill" },
+      { type: "turtle_end_fill" },
+      { type: "turtle_clearscreen" },
+      { type: "stage_play_note" },
+      { type: "stage_rest" },
+      { type: "stage_say" },
+      { type: "stage_metric" },
+    ],
+  },
+  {
+    name: "Sensors & Maze",
+    themeKey: "essentials",
+    blocks: [
+      { type: "stage_move_forward" },
+      { type: "stage_turn" },
+      { type: "stage_path_check" },
+      { type: "stage_at_goal" },
+      { type: "stage_heading" },
+      { type: "stage_has_item" },
+      { type: "stage_coord" },
+    ],
+  },
+];
+
+export const CORE_UNIVERSAL_MODULE_NAMES = new Set([
+  "Text",
+  "Math",
+  "Logic",
+  "Loops",
+  "If/Else",
+  "Functions",
+  "Lists",
+]);
+
+export const CORE_LANGUAGE_MODULE_NAMES = {
+  python: new Set(),
+  javascript: new Set([
+    "Variables & Types",
+    "Operators & Logic",
+    "Control & Loops",
+    "Functions & Scope",
+    "Arrays & Methods",
+    "Console & I/O",
+  ]),
+  java: new Set([
+    "Variables & Types",
+    "Control & Loops",
+    "Methods & Functions",
+    "Arrays & Lists",
+    "I/O & System",
+  ]),
+};
+
 // Backwards compatibility: Combine all modules for theme
-export const FUNDAMENTAL_MODULES = [...UNIVERSAL_MODULES, ...PYTHON_MODULES, ...JAVA_MODULES, ...JAVASCRIPT_MODULES];
+export const FUNDAMENTAL_MODULES = [
+  ...UNIVERSAL_MODULES,
+  ...STAGE_PLAYGROUND_MODULES,
+  ...PYTHON_MODULES,
+  ...JAVA_MODULES,
+  ...JAVASCRIPT_MODULES,
+];
 
 // For the theme: wrap each module as a suite with one module inside
 export const SUITES = FUNDAMENTAL_MODULES.map(module => ({
   name: module.name,
-  icon: module.icon,
   themeKey: module.themeKey,
   modules: [module] // Wrap the module in an array so theme can iterate
 }));

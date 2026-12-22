@@ -1,5 +1,5 @@
-// This file will be populated with the new Python modules.
-// Import shims first so field registrations happen before any block definitions.
+// Core Visual Studio initializer: loads essentials, core Python, Stage, Turtle & Matplotlib synchronously.
+// Pro ML/Enterprise libraries, Java, and JavaScript load on demand via lazyModuleLoader.js.
 import './field-shims.js';
 import './essentials/text.js';
 import './essentials/numbers.js';
@@ -47,57 +47,7 @@ import './io_formats/data_formats.js';
 import './io_formats/streams.js';
 import './io_formats/serialization.js';
 
-import './integration_networking/http_client.js';
-import './integration_networking/websockets.js';
-import './integration_networking/messaging.js';
-import './integration_networking/sockets.js';
-import './integration_networking/utils.js';
-
-import './storage_persistence/local_db.js';
-import './storage_persistence/cache.js';
-import './storage_persistence/orm.js';
-import './storage_persistence/persistence_utils.js';
-
-import './concurrency_async/threading.js';
-import './concurrency_async/asyncio.js';
-import './concurrency_async/queues.js';
-import './concurrency_async/scheduling.js';
-
-import './automation_devops/shell.js';
-import './automation_devops/ssh.js';
-import './automation_devops/containers.js';
-import './automation_devops/helpers.js';
-
-import './pandas/blocks.js';
-import './numpy/blocks.js';
 import './matplotlib/blocks.js';
-import './seaborn/blocks.js';
-import './sklearn/blocks.js';
-import './tensorflow/blocks.js';
-import './torch/blocks.js';
-import './cv2/blocks.js';
-import './transformers/blocks.js';
-import './requests/blocks.js';
-import './fastapi/blocks.js';
-import './json/blocks.js';
-
-import './media_perception/image.js';
-import './media_perception/audio_video.js';
-import './media_perception/cv_ocr.js';
-import './media_perception/nlp.js';
-
-import './security_keys/hashing.js';
-import './security_keys/jwt.js';
-import './security_keys/encryption.js';
-
-import './tools_testing/testing.js';
-import './tools_testing/logging.js';
-import './tools_testing/profiling.js';
-import './tools_testing/cli.js';
-
-import './enterprise_specialty/erp_crm.js';
-import './enterprise_specialty/robotics.js';
-import './enterprise_specialty/finance.js';
 
 import './core_fundamentals/builtins.js';
 import './core_fundamentals/definitions.js';
@@ -112,35 +62,14 @@ import './dicts_maps/definitions.js';
 import './loops_iteration/definitions.js';
 import './functions_callables/definitions.js';
 import './iterators_generators/definitions.js';
-import './concurrency_parallelism/definitions.js';
-import './async_networking/definitions.js';
-import './async_networking/http.js';
 import './filesystem_io/definitions.js';
-import './serialization_data/definitions.js';
-import './databases_persistence/definitions.js';
-import './logging_monitoring/definitions.js';
-import './testing_quality/definitions.js';
 import './collections/definitions.js';
 import './datetime/definitions.js';
-import './itertools/definitions.js';
-import './requests/definitions.js';
-import '../generators/python/requests.js';
-import './fastapi/definitions.js';
-import '../generators/python/fastapi.js';
-import './sqlalchemy/definitions.js';
-import '../generators/python/sqlalchemy.js';
 import '../generators/python/builtins.js';
-import '../generators/python/sqlite3.js';
 import './re/definitions.js';
-import './pillow/definitions.js';
-import './beautifulsoup/definitions.js';
-import './unittest/definitions.js';
-import './argparse/definitions.js';
-
 import '../generators/python/text.js';
 import '../generators/python/variables.js';
 import '../generators/python/system.js';
-import '../generators/python/argparse.js';
 
 import './system/os.js';
 import './system/sys.js';
@@ -153,14 +82,14 @@ import './essentials/oop.js';
 
 import './turtle/blocks.js';
 import '../generators/python/turtle.js';
-import '../generators/python/automation_devops.js';
-import './java/definitions.js';
+import './stage_blocks.js';
+import '../generators/python/stage.js';
 
+import * as Blockly from 'blockly/core';
 import { FieldMultilineInput } from '@blockly/field-multilineinput';
 
 Blockly.fieldRegistry.register('field_multilineinput', FieldMultilineInput);
 
 export const initializeAllModules = () => {
-  // All modules are imported statically, so this function is just a placeholder
-  // to make sure the imports are not tree-shaken away.
+  // Core modules initialized via static imports above
 };

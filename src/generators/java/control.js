@@ -79,13 +79,14 @@ javaGenerator.forBlock['if_block'] = function (block, generator) {
     let branchCode = getStatement(generator, block, 'DO' + n, 'DO', 'STACK');
     code += `if (${conditionCode}) {\n${branchCode}}`;
 
-    for (n = 1; n <= (block.elseifCount_ || 0); n++) {
+    const elseIfTotal = Math.max(block.elseIfCount_ || 0, block.elseifCount_ || 0);
+    for (n = 1; n <= elseIfTotal || block.getInput('IF' + n); n++) {
         conditionCode = getValue(generator, block, Order.NONE, 'IF' + n, 'CONDITION', 'COND') || 'false';
         branchCode = getStatement(generator, block, 'DO' + n, 'DO', 'STACK');
         code += ` else if (${conditionCode}) {\n${branchCode}}`;
     }
 
-    if (block.elseCount_) {
+    if (block.hasElse_ || block.elseCount_ || block.getInput('ELSE')) {
         branchCode = getStatement(generator, block, 'ELSE', 'DO_ELSE');
         code += ` else {\n${branchCode}}`;
     }

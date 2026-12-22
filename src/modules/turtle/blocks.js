@@ -4,7 +4,7 @@ Blockly.defineBlocksWithJsonArray([
   // Movement & State
   {
     "type": "turtle_move_turn",
-    "message0": "turn %1 by %2 pixels",
+    "message0": "move %1 by %2",
     "args0": [
       {
         "type": "field_dropdown",

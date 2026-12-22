@@ -3,28 +3,41 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" href="/src/assets/code_favicon_1.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <title>CodeAsthram</title>
+    <meta name="theme-color" content="#F7F8FC" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#141D2E" media="(prefers-color-scheme: dark)" />
+    <meta name="text-scale" content="scale" />
+    <title>CodeAsthram — Visual Block Programming Studio</title>
     <script>
-      // Apply saved/system theme ASAP to avoid mixed light/dark on first paint
+      // Prevent flash of wrong color scheme or reading-comfort mode before first paint
       (function () {
         try {
           var STORAGE_KEY = 'python-pop-theme';
+          var COMFORT_KEY = 'python-pop-comfort';
           var stored = localStorage.getItem(STORAGE_KEY);
-          var theme = stored;
-          if (!theme) {
-            var mql = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)');
-            theme = mql && mql.matches ? 'dark' : 'light';
+          var valid = stored === 'light' || stored === 'dark' ? stored : null;
+          var resolved = valid || 'light';
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) {
+            meta.content = resolved;
           }
-          document.documentElement.setAttribute('data-theme', theme);
-          // Hint to the browser for form controls/scrollbars
-          document.documentElement.style.colorScheme = theme;
+          document.documentElement.setAttribute('data-theme', resolved);
+          if (localStorage.getItem(COMFORT_KEY) === 'true') {
+            document.documentElement.setAttribute('data-comfort', 'true');
+          }
         } catch (e) {
           // no-op
         }
       })();
     </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600&family=JetBrains+Mono:wght@400;500;600&family=Lexend:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <div id="root"></div>

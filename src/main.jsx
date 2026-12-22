@@ -10,3 +10,17 @@ initializeAllModules();
 initTheme();
 
 ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+
+if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+  const isLocalHost =
+    window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+  if (import.meta.env.PROD && !isLocalHost) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    });
+  } else {
+    navigator.serviceWorker.getRegistrations?.().then((regs) => {
+      regs.forEach((r) => r.unregister());
+    }).catch(() => {});
+  }
+}

@@ -13,15 +13,16 @@ javaGenerator.forBlock['controls_if'] = function (block, generator) {
     let branchCode = generator.statementToCode(block, 'DO' + n);
     code += `if (${conditionCode}) {\n${branchCode}}`;
 
-    // Create else if statements
-    for (n = 1; n <= (block.elseifCount_ || 0); n++) {
+    // Create else if statements (handles both standard Blockly elseifCount_ and block-plus-minus elseIfCount_)
+    const elseIfTotal = Math.max(block.elseIfCount_ || 0, block.elseifCount_ || 0);
+    for (n = 1; n <= elseIfTotal || block.getInput('IF' + n); n++) {
         conditionCode = generator.valueToCode(block, 'IF' + n, Order.NONE) || 'false';
         branchCode = generator.statementToCode(block, 'DO' + n);
         code += ` else if (${conditionCode}) {\n${branchCode}}`;
     }
 
     // Create else statement
-    if (block.elseCount_) {
+    if (block.hasElse_ || block.elseCount_ || block.getInput('ELSE')) {
         branchCode = generator.statementToCode(block, 'ELSE');
         code += ` else {\n${branchCode}}`;
     }

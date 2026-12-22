@@ -365,6 +365,8 @@ javaGenerator.blockToCode = function (block, opt_thisOnly) {
 globalThis.Java = javaGenerator;
 globalThis.javaGenerator = javaGenerator;
 
+import('./java/stage.js').catch(() => {});
+
 // Also log to console for debugging
 console.log('✅ Java generator initialized:', globalThis.Java ? 'SUCCESS' : 'FAILED');
 

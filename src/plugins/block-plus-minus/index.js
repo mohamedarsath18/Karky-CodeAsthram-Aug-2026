@@ -10,4 +10,4 @@
 
 import './if.js';
 import './list_create.js';
-import './text_join';
+import './text_join.js';

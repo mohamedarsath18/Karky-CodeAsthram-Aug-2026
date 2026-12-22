@@ -1,0 +1,171 @@
+.memory-board {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--surface-2, #eef1f8);
+  border: 1px solid var(--border-subtle, #dce3ef);
+}
+
+.memory-board-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted-text, #475569);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.memory-board-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-1, #ffffff);
+  border: 1px solid var(--border-subtle, #dce3ef);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+}
+
+.memory-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.memory-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-1, #ffffff);
+  border: 1px solid var(--border-subtle, #dce3ef);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.memory-card.is-changed {
+  border-color: var(--primary-500, #3B5BDB);
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary-500, #3B5BDB) 18%, transparent);
+}
+
+.memory-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.memory-var-name {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--text, #132033);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.memory-var-type {
+  font-size: 0.64rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--muted-text, #64748b);
+}
+
+.memory-num-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.memory-num-val {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: var(--primary-600, #3B5BDB);
+}
+
+[data-theme="dark"] .memory-num-val {
+  color: #93A8F4;
+}
+
+.memory-num-track {
+  height: 5px;
+  border-radius: 999px;
+  background: var(--surface-2, #e2e8f0);
+  overflow: hidden;
+}
+
+.memory-num-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--primary-500, #3B5BDB), var(--accent-500, #0F9488));
+  transition: width 0.25s ease;
+}
+
+.memory-bool-pill {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.memory-bool-pill.is-true {
+  background: rgba(16, 185, 129, 0.16);
+  color: #059669;
+}
+
+.memory-bool-pill.is-false {
+  background: rgba(220, 88, 120, 0.16);
+  color: #be123c;
+}
+
+[data-theme="dark"] .memory-bool-pill.is-true {
+  color: #6EE7B7;
+}
+
+[data-theme="dark"] .memory-bool-pill.is-false {
+  color: #FDA4AF;
+}
+
+.memory-slots-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.memory-slot-chip,
+.memory-char-box {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 24px;
+  padding: 2px 5px;
+  border-radius: 6px;
+  background: var(--surface-2, #eef1f8);
+  border: 1px solid var(--border-subtle, #dce3ef);
+  font-family: var(--font-mono, monospace);
+  line-height: 1.15;
+}
+
+.memory-slot-chip small,
+.memory-char-box small {
+  font-size: 0.58rem;
+  color: var(--muted-text, #64748b);
+}
+
+.memory-slot-chip b,
+.memory-char-box b {
+  font-size: 0.74rem;
+  color: var(--text, #132033);
+}
+
+.memory-more-chip {
+  font-size: 0.7rem;
+  color: var(--muted-text, #64748b);
+  align-self: center;
+}

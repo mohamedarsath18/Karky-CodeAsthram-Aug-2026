@@ -1,0 +1,128 @@
+/* src/components/StudioDock.css — Precision Bottom Command Bar */
+
+.studio-dock {
+  position: relative;
+  margin-inline: auto;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 14px;
+  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.94));
+  border: 1px solid var(--panel-border);
+  box-shadow: var(--shadow-float, var(--shadow-lg));
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  max-width: 100%;
+}
+
+.studio-dock-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dock-separator {
+  width: 1px;
+  height: 20px;
+  background: var(--border-strong);
+  flex-shrink: 0;
+}
+
+.dock-btn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-inline-size: max(34px, var(--target-size, 24px));
+  min-block-size: max(34px, var(--target-size, 24px));
+  padding: 0 7px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dock-btn-labeled {
+  padding-inline: 10px;
+}
+
+.dock-mode-pill {
+  padding-inline: 9px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border-color: var(--border-subtle);
+}
+
+@media (hover: hover) {
+  .dock-btn:hover {
+    background: var(--surface-2);
+    border-color: var(--border-subtle);
+  }
+}
+
+.dock-btn[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--primary-500) 14%, var(--surface-1));
+  border-color: color-mix(in oklab, var(--primary-500) 45%, transparent);
+}
+
+.dock-btn:active {
+  scale: 0.96;
+}
+
+@media (forced-colors: active) {
+  .dock-btn[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .dock-separator {
+    background: ButtonText;
+  }
+}
+
+@media (max-width: 1180px) {
+  .dock-btn-label {
+    display: none;
+  }
+  .dock-btn-labeled {
+    padding-inline: 7px;
+  }
+}
+
+.main-layout.toolbox-visible.code-panel-open .dock-btn-label {
+  display: none;
+}
+
+.main-layout.toolbox-visible.code-panel-open .dock-btn-labeled {
+  padding-inline: 7px;
+}
+
+@media (max-width: 900px) {
+  .studio-dock {
+    padding: 4px 5px;
+    gap: 3px;
+    flex-shrink: 1;
+  }
+  .studio-dock-group {
+    gap: 2px;
+  }
+  .dock-btn {
+    min-inline-size: max(28px, var(--target-size, 24px));
+    min-block-size: max(30px, var(--target-size, 24px));
+    padding: 0 4px;
+  }
+  .dock-mode-pill {
+    padding-inline: 6px;
+    font-size: 0.68rem;
+  }
+}

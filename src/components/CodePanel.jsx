@@ -1,349 +1,1164 @@
 // src/components/CodePanel.jsx
-import React, { useState } from 'react';
-import { FiDownload, FiEye, FiEyeOff, FiClipboard, FiPlay, FiCheck, FiCode } from 'react-icons/fi';
-import { SiPython, SiJavascript } from 'react-icons/si';
-import { FaJava } from 'react-icons/fa6';
-import Editor from 'react-simple-code-editor';
-import { highlight, languages } from 'prismjs/components/prism-core';
-import 'prismjs/components/prism-clike';
-import 'prismjs/components/prism-javascript';
-import 'prismjs/components/prism-python';
-import 'prismjs/components/prism-java';
+import React, { Suspense, forwardRef, lazy, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import EditorModule from 'react-simple-code-editor';
+
+const Editor = EditorModule?.default || EditorModule;
+import { highlightCode, usePrismGrammars } from '../utils/prismHighlight';
+import { safeSetHtml } from '../utils/sanitizeHtml';
+import { useToolbarRoving } from '../utils/useToolbarRoving';
+import {
+  CheckIcon,
+  CodeIcon,
+  ConsoleIcon,
+  CopyIcon,
+  DownloadIcon,
+  EnterKeyIcon,
+  ExpandModalIcon,
+  HeroRunPlayIcon,
+  HidePanelIcon,
+  LangBadgeIcon,
+  LineNumberIcon,
+  PauseIcon,
+  RunIcon,
+  ShowPanelIcon,
+  SplitViewIcon,
+  StepOverIcon,
+} from './icons/StudioIcons';
 import '../CodePanel.css';
-import CodeExecutionModal from './modals/CodeExecutionModal';
-import InputPromptModal from './modals/InputPromptModal';
-import { executeJavaCode } from '../utils/javaRunner';
-import { executeJSCode } from '../utils/jsRunner';
-import axios from 'axios';
+import { executeJavaCodeAsync } from '../utils/javaRunner';
+import { executeJSCode, executeJsTrace } from '../utils/jsRunner';
+import { executePythonOfflineAsync, executePythonTrace } from '../utils/pythonFallbackRunner';
+import { executePythonPyodideAsync } from '../utils/pyodideRunner';
+import { analyzeProgramRuntime } from '../utils/runtimeClassifier';
+import { downloadLocalIdeBundle } from '../utils/projectBundler';
+import { classifyStageApplicability, executeStageProgram } from '../engine/stageEngine';
+import VisualStage from './stage/VisualStage';
+import MemoryBoard from './debugger/MemoryBoard';
+import ChallengeBanner from '../games/ChallengeBanner';
 
-// Prefer same-origin proxy in dev to avoid CSP/CORS issues; override via VITE_API_BASE if needed
-const API_BASE = import.meta?.env?.VITE_API_BASE || '/api';
-
-// Helper to POST with fallback
-async function postWithFallback(path, data) {
-  let candidates;
-  if (import.meta?.env?.DEV) {
-    candidates = import.meta?.env?.VITE_API_BASE
-      ? [import.meta.env.VITE_API_BASE]
-      : ['/api'];
-  } else {
-    candidates = import.meta?.env?.VITE_API_BASE
-      ? [import.meta.env.VITE_API_BASE]
-      : ['http://localhost:5000', '/api'];
-  }
-
-  let lastError = null;
-  for (const base of candidates) {
-    const normalizedBase = String(base).replace(/\/$/, '');
-    const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-    const url = `${normalizedBase}${normalizedPath}`;
-    try {
-      const isAbsolute = /^https?:\/\//i.test(normalizedBase);
-      const forceCreds = String(import.meta?.env?.VITE_API_WITH_CREDENTIALS || '').toLowerCase() === 'true';
-      return await axios.post(
-        url,
-        JSON.stringify(data),
-        {
-          headers: { 'Content-Type': 'application/json' },
-          withCredentials: Boolean(isAbsolute && forceCreds),
-        }
-      );
-    } catch (err) {
-      lastError = err;
-      const status = err?.response?.status;
-      const isNetwork = !status && (err?.code === 'ERR_NETWORK' || err?.message?.includes('Network'));
-      if (status && ![502, 503, 504].includes(status)) {
-        break;
-      }
-      if (!status && !isNetwork) {
-        break;
-      }
-    }
-  }
-  throw lastError;
-}
+const CodeExecutionModal = lazy(() => import('./modals/CodeExecutionModal'));
+const InputPromptModal = lazy(() => import('./modals/InputPromptModal'));
 
 const LANGUAGE_LABELS = {
-  python: {
-    name: 'Python',
-    label: 'script.py',
-    icon: SiPython,
-    colorClass: 'python',
-  },
-  javascript: {
-    name: 'JavaScript',
-    label: 'script.js',
-    icon: SiJavascript,
-    colorClass: 'javascript',
-  },
-  java: {
-    name: 'Java',
-    label: 'Main.java',
-    icon: FaJava,
-    colorClass: 'java',
-  },
+  python: { name: 'Python', label: 'script.py', colorClass: 'python' },
+  javascript: { name: 'JavaScript', label: 'script.js', colorClass: 'javascript' },
+  java: { name: 'Java', label: 'Main.java', colorClass: 'java' },
 };
 
-export default function CodePanel({
-  code,
-  isCollapsed,
-  onToggleCollapse,
-  onDownload,
-  currentLanguage = 'python',
-}) {
+const PANEL_WIDTH_STORAGE_KEY = 'codeasthram-panel-width-v1';
+const DEFAULT_PANEL_WIDTH = 488;
+const MIN_PANEL_WIDTH = 310;
+const MAX_PANEL_WIDTH = 660;
+
+function readInitialPanelWidth() {
+  try {
+    const stored = Number(window.localStorage.getItem(PANEL_WIDTH_STORAGE_KEY));
+    if (Number.isFinite(stored) && stored >= MIN_PANEL_WIDTH && stored <= MAX_PANEL_WIDTH) {
+      return stored;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return DEFAULT_PANEL_WIDTH;
+}
+
+const CodePanel = forwardRef(function CodePanel(
+  {
+    code,
+    isCollapsed,
+    onToggleCollapse,
+    onDownload,
+    currentLanguage = 'python',
+    runtimeCapability = null,
+    onLocateCodeLine,
+    activeCodeLine = null,
+    isSplitView = false,
+    onToggleSplitView,
+    activeChallenge = null,
+    externalStageSession = null,
+    challengeBlockCount = 0,
+    challengeResult = null,
+    hasNextChallenge = false,
+    onRunChallenge,
+    onResetChallenge,
+    onClearChallenge,
+    onNextChallenge,
+    onExitChallenge,
+  },
+  ref
+) {
+  const [activeTab, setActiveTab] = useState('code');
   const [copied, setCopied] = useState(false);
   const [showExecutionModal, setShowExecutionModal] = useState(false);
   const [executionOutput, setExecutionOutput] = useState('');
   const [executionError, setExecutionError] = useState('');
+  const [executionStatusMsg, setExecutionStatusMsg] = useState('');
+  const [cdnFallbackPrompt, setCdnFallbackPrompt] = useState(false);
+  const [cmdCopied, setCmdCopied] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
-  const [execId, setExecId] = useState(null);
   const [awaitingPrompt, setAwaitingPrompt] = useState('');
   const [isSubmittingInput, setIsSubmittingInput] = useState(false);
+  const [offlineMode, setOfflineMode] = useState(false);
+  const [showLineNumbers, setShowLineNumbers] = useState(true);
+  const [panelWidth, setPanelWidth] = useState(readInitialPanelWidth);
+  const [isResizing, setIsResizing] = useState(false);
+  const [inlineInputVal, setInlineInputVal] = useState('');
+  const [debugSession, setDebugSession] = useState(null);
+  const [stageSession, setStageSession] = useState(null);
+  const [stageActiveLine, setStageActiveLine] = useState(null);
+  const [collectedStageInputs, setCollectedStageInputs] = useState(null);
 
-  const langInfo = LANGUAGE_LABELS[currentLanguage] || LANGUAGE_LABELS.python;
-  const LangIcon = langInfo.icon;
+  const copyTimerRef = useRef(null);
+  const offlineInputsRef = useRef([]);
+  const pendingDebugTraceRef = useRef(false);
+  const runTokenRef = useRef(0);
+  const tablistRef = useRef(null);
+  const inlineOutputRef = useRef(null);
+  const codeWrapperRef = useRef(null);
 
-  const appendOutput = (html) => {
-    if (!html) return;
-    setExecutionOutput(prev => prev ? `${prev}<br>${html}` : html);
+  const activeDebugStep = debugSession ? debugSession.steps[debugSession.stepIndex] || null : null;
+  const effectiveActiveLine = activeDebugStep?.line || stageActiveLine || activeCodeLine;
+
+  useEffect(() => {
+    if (isCollapsed || !effectiveActiveLine || !codeWrapperRef.current) return;
+    if (activeTab !== 'code' && !isSplitView) return;
+    const wrapper = codeWrapperRef.current;
+    const lineHeight = 21;
+    const targetTop = 14 + (effectiveActiveLine - 1) * lineHeight;
+    const targetBottom = targetTop + lineHeight;
+    const viewTop = wrapper.scrollTop;
+    const viewBottom = viewTop + wrapper.clientHeight;
+    if (targetTop < viewTop + 8) {
+      wrapper.scrollTo({ top: Math.max(0, targetTop - 16), behavior: 'smooth' });
+    } else if (targetBottom > viewBottom - 8) {
+      wrapper.scrollTo({ top: Math.max(0, targetBottom - wrapper.clientHeight + 24), behavior: 'smooth' });
+    }
+  }, [isCollapsed, activeTab, isSplitView, effectiveActiveLine]);
+
+  useEffect(() => {
+    if (!debugSession?.isPlaying) return undefined;
+    const timer = setInterval(() => {
+      setDebugSession((prev) => {
+        if (!prev || !prev.isPlaying) return prev;
+        if (prev.stepIndex >= prev.steps.length - 1) {
+          return { ...prev, isPlaying: false };
+        }
+        return { ...prev, stepIndex: prev.stepIndex + 1 };
+      });
+    }, 550);
+    return () => clearInterval(timer);
+  }, [debugSession?.isPlaying]);
+
+  useEffect(() => {
+    if (activeDebugStep?.codeLine && onLocateCodeLine) {
+      onLocateCodeLine(activeDebugStep.codeLine);
+    }
+  }, [activeDebugStep?.stepIndex, activeDebugStep?.codeLine, onLocateCodeLine]);
+
+  const stageApplicability = useMemo(
+    () => classifyStageApplicability(code, currentLanguage, activeChallenge),
+    [code, currentLanguage, activeChallenge]
+  );
+
+  const effectiveRuntime = useMemo(
+    () => runtimeCapability || analyzeProgramRuntime(code, currentLanguage),
+    [runtimeCapability, code, currentLanguage]
+  );
+  const isLocalIdeOnly = !activeChallenge && effectiveRuntime.tier === 'local-ide';
+  const isPyodideTier = !activeChallenge && effectiveRuntime.tier === 'pyodide';
+
+  useEffect(() => {
+    runTokenRef.current += 1;
+    setDebugSession(null);
+    setStageSession(null);
+    setStageActiveLine(null);
+    setCollectedStageInputs(null);
+    setExecutionOutput('');
+    setExecutionError('');
+    setExecutionStatusMsg('');
+    setCdnFallbackPrompt(false);
+    setAwaitingPrompt('');
+    setIsExecuting(false);
+    pendingDebugTraceRef.current = false;
+  }, [code, currentLanguage]);
+
+  useEffect(() => {
+    if (!stageApplicability.applicable && activeTab === 'stage') {
+      setActiveTab('code');
+    }
+  }, [stageApplicability.applicable, activeTab]);
+
+  useEffect(() => {
+    if (!activeChallenge && activeTab === 'stage' && stageApplicability.applicable && !stageSession && code.trim()) {
+      const sim = executeStageProgram(code, currentLanguage, {
+        requireExplicitInputs: stageApplicability.requiresInputs,
+        userInputs: collectedStageInputs,
+      });
+      setStageSession(sim);
+    }
+  }, [
+    activeChallenge,
+    activeTab,
+    stageApplicability.applicable,
+    stageApplicability.requiresInputs,
+    stageSession,
+    collectedStageInputs,
+    code,
+    currentLanguage,
+  ]);
+
+  const startResize = (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const startX = e.clientX;
+    const startWidth = panelWidth;
+    setIsResizing(true);
+
+    const onPointerMove = (moveEvent) => {
+      const delta = startX - moveEvent.clientX;
+      const nextWidth = Math.round(Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, startWidth + delta)));
+      setPanelWidth(nextWidth);
+    };
+
+    const onPointerUp = (upEvent) => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      setIsResizing(false);
+      const finalWidth = Math.round(
+        Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, startWidth + (startX - upEvent.clientX)))
+      );
+      try {
+        window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(finalWidth));
+      } catch {
+        // Ignore storage errors
+      }
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
   };
 
+  const resetPanelWidth = () => {
+    setPanelWidth(DEFAULT_PANEL_WIDTH);
+    try {
+      window.localStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(DEFAULT_PANEL_WIDTH));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  usePrismGrammars();
+  useToolbarRoving(tablistRef, 'button[role="tab"]', [activeTab]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === 'console' && inlineOutputRef.current && executionOutput) {
+      safeSetHtml(inlineOutputRef.current, executionOutput);
+    }
+  }, [activeTab, executionOutput]);
+
+  const langInfo = LANGUAGE_LABELS[currentLanguage] || LANGUAGE_LABELS.python;
+
   const handleCopy = () => {
-    if (!code) return;
-    navigator.clipboard.writeText(code);
+    const content = activeTab === 'console' && (executionError || executionOutput)
+      ? executionError || inlineOutputRef.current?.innerText || ''
+      : code;
+    if (!content) return;
+    navigator.clipboard?.writeText(content);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
+  };
+
+  useEffect(() => {
+    setStageSession(null);
+  }, [activeChallenge?.id]);
+
+  useEffect(() => {
+    if (externalStageSession) {
+      setStageSession(externalStageSession);
+      setActiveTab('stage');
+    }
+  }, [externalStageSession]);
+
+  const handleRunStage = () => {
+    if (!code.trim()) {
+      setStageSession({
+        status: 'error',
+        frames: [],
+        logs: [],
+        error: 'Snap blocks onto the workspace first to simulate on Stage.',
+        hasStageVisuals: false,
+        detectedKind: activeChallenge?.kind || 'turtle',
+      });
+      setActiveTab('stage');
+      return;
+    }
+    const sim = executeStageProgram(code, currentLanguage, {
+      ...(activeChallenge?.stageContext || {}),
+      requireExplicitInputs: !activeChallenge && stageApplicability.requiresInputs,
+      userInputs: collectedStageInputs,
+    });
+    setStageSession(sim);
+    setActiveTab('stage');
+  };
+
+  const handlePreviewSampleStage = () => {
+    if (!code.trim()) return;
+    const sim = executeStageProgram(code, currentLanguage, {
+      ...(activeChallenge?.stageContext || {}),
+      requireExplicitInputs: false,
+    });
+    setStageSession(sim);
+    setActiveTab('stage');
+  };
+
+  const syncStageAfterConsoleRun = (inputsList) => {
+    setCollectedStageInputs(inputsList);
+    if (stageApplicability.applicable && currentLanguage !== 'java') {
+      const sim = executeStageProgram(code, currentLanguage, {
+        ...(activeChallenge?.stageContext || {}),
+        userInputs: inputsList,
+      });
+      setStageSession(sim);
+      if (sim?.hasStageVisuals) {
+        setActiveTab('stage');
+      }
+    }
   };
 
   const handleRunCode = async () => {
+    const token = ++runTokenRef.current;
+    setActiveTab('console');
+    setCdnFallbackPrompt(false);
+    setExecutionStatusMsg('');
     if (!code.trim()) {
       setExecutionError('No code to execute. Place blocks on the workspace first.');
-      setShowExecutionModal(true);
+      setExecutionOutput('');
       return;
     }
 
+    if (isLocalIdeOnly) {
+      setExecutionError('');
+      setExecutionOutput('');
+      setAwaitingPrompt('');
+      setIsExecuting(false);
+      return;
+    }
+
+    const collectConsoleInputsFirst = !activeChallenge && stageApplicability.requiresInputs;
+    if (collectConsoleInputsFirst) {
+      setCollectedStageInputs(null);
+    }
+    const sim =
+      stageApplicability.applicable && currentLanguage !== 'java'
+        ? executeStageProgram(code, currentLanguage, {
+            ...(activeChallenge?.stageContext || {}),
+            requireExplicitInputs: collectConsoleInputsFirst,
+          })
+        : null;
+    if (sim) {
+      setStageSession(sim);
+      if (!collectConsoleInputsFirst && sim.hasStageVisuals) {
+        setActiveTab('stage');
+      }
+    } else {
+      setStageSession(null);
+    }
+
     setIsExecuting(true);
+    setDebugSession(null);
+    pendingDebugTraceRef.current = false;
+    setAwaitingPrompt('');
     setExecutionError('');
     setExecutionOutput('');
-    setShowExecutionModal(true);
+    setOfflineMode(false);
+    offlineInputsRef.current = [];
 
     if (currentLanguage === 'java') {
       try {
-        const result = executeJavaCode(code);
+        const result = await executeJavaCodeAsync(code);
+        if (token !== runTokenRef.current) return;
         if (result.status === 'success') {
           setExecutionOutput(result.output);
         } else {
           setExecutionError(result.output);
         }
       } catch (err) {
+        if (token !== runTokenRef.current) return;
         setExecutionError(`Java Execution Error: ${err.message}`);
       } finally {
-        setIsExecuting(false);
+        if (token === runTokenRef.current) setIsExecuting(false);
       }
       return;
     }
 
     if (currentLanguage === 'javascript') {
       try {
-        const result = await executeJSCode(code);
-        if (result.status === 'success') {
+        const result = await executeJSCode(code, []);
+        if (token !== runTokenRef.current) return;
+        if (result.status === 'await_input') {
+          setOfflineMode(true);
+          setExecutionOutput(result.output || '');
+          setAwaitingPrompt(result.prompt || 'Input required:');
+        } else if (result.status === 'success') {
           setExecutionOutput(result.output);
         } else {
           setExecutionError(result.output);
         }
       } catch (err) {
+        if (token !== runTokenRef.current) return;
         setExecutionError(`JavaScript Execution Error: ${err.message}`);
       } finally {
-        setIsExecuting(false);
+        if (token === runTokenRef.current) setIsExecuting(false);
       }
       return;
     }
 
+    // Python Browser-Only Tiered Dispatch (Worker Subset or Lazy Pyodide WebAssembly)
     try {
-      const response = await postWithFallback('/run', { code, language: currentLanguage });
-      if (response.data && response.data.output && !response.data.status) {
-        setExecutionOutput(response.data.output || 'Execution completed with no output.');
-      } else if (response.data && response.data.status) {
-        const { status, output_html, exec_id, prompt } = response.data;
-        if (output_html) setExecutionOutput(output_html);
-        if (exec_id) setExecId(exec_id);
-        if (status === 'await_input') {
-          setAwaitingPrompt(prompt || 'Input required:');
-        }
-      }
-    } catch (error) {
-      console.error('Execution error:', error);
-      let errorMessage = 'An error occurred while executing the code.';
-
-      if (error.response) {
-        if (error.response.status === 502) {
-          errorMessage = 'Python execution server is currently unavailable. Please verify backend service.';
-        } else if (error.response.status === 400) {
-          errorMessage = 'Invalid syntax or request. Please inspect your block configuration.';
-        } else if (error.response.status >= 500) {
-          errorMessage = 'Server runtime error occurred while executing program.';
+      if (isPyodideTier) {
+        const wasmRes = await executePythonPyodideAsync(code, [], {
+          pyodidePackages: effectiveRuntime.pyodidePackages,
+          micropipPackages: effectiveRuntime.micropipPackages,
+          onStatus: (msg) => {
+            if (token === runTokenRef.current) setExecutionStatusMsg(msg);
+          },
+        });
+        if (token !== runTokenRef.current) return;
+        if (wasmRes.status === 'await_input') {
+          setOfflineMode(true);
+          setExecutionOutput(wasmRes.output || '');
+          setAwaitingPrompt(wasmRes.prompt || 'Input required:');
+        } else if (wasmRes.status === 'success') {
+          setExecutionOutput(wasmRes.output);
+          if (wasmRes.hasPlots && !isSplitView) {
+            setActiveTab('console');
+          }
+        } else if (wasmRes.cdnUnavailable) {
+          setCdnFallbackPrompt(true);
+          setExecutionOutput('');
+          setExecutionError('');
         } else {
-          errorMessage = error.response.data?.error || `Server error: ${error.response.status}`;
+          setExecutionError(wasmRes.error || 'Python WebAssembly execution failed.');
         }
-      } else if (error.request) {
-        errorMessage = 'Network error: Unable to reach the execution server.';
       } else {
-        errorMessage = error.message || 'Unknown execution error occurred.';
+        const offlineRes = await executePythonOfflineAsync(code, []);
+        if (token !== runTokenRef.current) return;
+        if (offlineRes.status === 'await_input') {
+          setOfflineMode(true);
+          setExecutionOutput(offlineRes.output || '');
+          setAwaitingPrompt(offlineRes.prompt || 'Input required:');
+        } else if (offlineRes.status === 'success') {
+          setExecutionOutput(offlineRes.output);
+        } else {
+          setExecutionError(offlineRes.error || 'Browser Python execution failed.');
+        }
       }
-
-      setExecutionError(errorMessage);
     } finally {
-      setIsExecuting(false);
+      if (token === runTokenRef.current) {
+        setIsExecuting(false);
+        setExecutionStatusMsg('');
+      }
     }
   };
 
-  const submitUserInput = async (value) => {
-    if (!execId) {
-      setExecutionError('No active execution session to receive input. Please run again.');
-      return;
-    }
-    setIsSubmittingInput(true);
+  const handleStartDebug = async () => {
+    if (!code.trim() || !effectiveRuntime.canStepDebug || isLocalIdeOnly) return;
+    const token = ++runTokenRef.current;
+    if (!isSplitView) setActiveTab('console');
+    setExecutionError('');
+    setAwaitingPrompt('');
+    offlineInputsRef.current = [];
+    pendingDebugTraceRef.current = false;
+    setIsExecuting(true);
     try {
-      const payload = {
-        exec_id: String(execId),
-        input: String(value ?? ''),
-        text: String(value ?? ''),
-      };
-      const res = await postWithFallback(`/input?exec_id=${encodeURIComponent(String(execId))}`, payload);
-      const { status, output_html, prompt } = res.data || {};
-      if (output_html) {
-        appendOutput(output_html);
-      }
-      if (status === 'await_input') {
-        setAwaitingPrompt(prompt || 'Input required:');
+      const traceRes =
+        currentLanguage === 'javascript'
+          ? await executeJsTrace(code)
+          : await executePythonTrace(code, []);
+      if (token !== runTokenRef.current) return;
+      if (traceRes.status === 'success' && traceRes.steps?.length > 0) {
+        setDebugSession({ steps: traceRes.steps, stepIndex: 0, isPlaying: false });
+        setExecutionOutput(traceRes.output || '');
+      } else if (traceRes.status === 'await_input') {
+        pendingDebugTraceRef.current = true;
+        setOfflineMode(true);
+        setExecutionOutput(traceRes.output || '');
+        setAwaitingPrompt(traceRes.prompt || 'Input required:');
       } else {
-        setAwaitingPrompt('');
-        setExecId(null);
+        setExecutionError(traceRes.error || 'Could not trace program steps.');
       }
-    } catch (error) {
-      console.error('Input submit error:', error);
-      const html = error?.response?.data?.output_html;
-      if (html) {
-        appendOutput(html);
+    } catch (err) {
+      if (token === runTokenRef.current) {
+        setExecutionError(err?.message || 'Debugger trace failed.');
       }
-      const serverMessage = error?.response?.data?.error || error?.response?.data?.message;
-      if (serverMessage) {
-        setExecutionError(`Input error: ${serverMessage}`);
-      } else if (error?.response?.status) {
-        setExecutionError(`Input error: Server responded with ${error.response.status}.`);
-      } else if (error?.request) {
-        setExecutionError('Input error: Network issue contacting execution backend.');
-      } else {
-        setExecutionError('Failed to send input to execution backend.');
-      }
-      setAwaitingPrompt('');
-      setExecId(null);
     } finally {
-      setIsSubmittingInput(false);
+      if (token === runTokenRef.current) setIsExecuting(false);
     }
   };
+
+  const handleDebugStep = () => {
+    setDebugSession((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        isPlaying: false,
+        stepIndex: Math.min(prev.steps.length - 1, prev.stepIndex + 1),
+      };
+    });
+  };
+
+  const handleInlineInputSubmit = async (e) => {
+    e.preventDefault();
+    if (!awaitingPrompt || isSubmittingInput) return;
+    const submitted = inlineInputVal;
+    setInlineInputVal('');
+    await submitUserInput(submitted);
+  };
+
+  useImperativeHandle(ref, () => ({
+    runCode: handleRunCode,
+    startDebug: handleStartDebug,
+    openStage: () => setActiveTab('stage'),
+    openCode: () => setActiveTab('code'),
+    openLocalIdeGuide: () => setActiveTab('console'),
+  }));
+
+  const submitUserInput = async (userInput) => {
+    if (!offlineMode) return;
+    setIsSubmittingInput(true);
+    const nextInputs = [...offlineInputsRef.current, userInput];
+    offlineInputsRef.current = nextInputs;
+    const res =
+      currentLanguage === 'javascript'
+        ? await executeJSCode(code, nextInputs)
+        : isPyodideTier
+        ? await executePythonPyodideAsync(code, nextInputs, {
+            pyodidePackages: effectiveRuntime.pyodidePackages,
+            micropipPackages: effectiveRuntime.micropipPackages,
+          })
+        : pendingDebugTraceRef.current
+        ? await executePythonTrace(code, nextInputs)
+        : await executePythonOfflineAsync(code, nextInputs);
+    if (res.status === 'await_input') {
+      setExecutionOutput(res.output || '');
+      setAwaitingPrompt(res.prompt || 'Input required:');
+    } else if (res.status === 'success') {
+      if (pendingDebugTraceRef.current && res.steps?.length > 0) {
+        setDebugSession({ steps: res.steps, stepIndex: 0, isPlaying: false });
+      }
+      pendingDebugTraceRef.current = false;
+      setExecutionOutput(res.output);
+      setAwaitingPrompt('');
+      setOfflineMode(false);
+      syncStageAfterConsoleRun(nextInputs);
+    } else {
+      pendingDebugTraceRef.current = false;
+      setExecutionError(res.error || res.output || 'Browser execution failed.');
+      setAwaitingPrompt('');
+      setOfflineMode(false);
+    }
+    setIsSubmittingInput(false);
+  };
+
+  const handleCodeWrapperClick = (e) => {
+    if (!code || !onLocateCodeLine) return;
+    const target = e.target;
+    if (target && typeof target.selectionStart === 'number') {
+      const uptoCursor = code.slice(0, target.selectionStart);
+      const lineIdx = uptoCursor.split('\n').length - 1;
+      const lineText = code.split('\n')[lineIdx];
+      if (lineText) onLocateCodeLine(lineText);
+    }
+  };
+
+  const hasConsoleRun = isExecuting || Boolean(executionError) || Boolean(executionOutput);
+  const codeLines = code ? code.split('\n') : [];
+  const showSplitStage = isSplitView && stageApplicability.applicable && activeTab !== 'console';
 
   return (
     <>
-      <div className={`code-panel ${isCollapsed ? 'collapsed' : ''}`}>
-        {/* Modern Header */}
+      <div
+        className={`code-panel ${isCollapsed ? 'collapsed' : ''} ${isSplitView ? 'split-view' : ''} ${showSplitStage ? 'split-stage-mode' : ''} ${isResizing ? 'resizing' : ''}`}
+        style={{ '--panel-width': `${panelWidth}px` }}
+        aria-hidden={isCollapsed ? 'true' : undefined}
+        inert={isCollapsed ? '' : undefined}
+      >
+        <div
+          className="code-panel-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize inspector panel width"
+          title="Drag to resize width (Double-click to reset)"
+          onPointerDown={startResize}
+          onDoubleClick={resetPanelWidth}
+        />
+        {/* Header: File identity + accessible Code | Console tabs + Duotone Actions */}
         <div className="code-panel-header">
           <div className="code-panel-title-group">
-            <div className={`code-panel-lang-badge ${langInfo.colorClass}`}>
-              <LangIcon />
-            </div>
+            <LangBadgeIcon language={currentLanguage} size={28} />
             <div className="code-panel-meta">
-              <span className="code-panel-lang-name">{langInfo.name}</span>
-              <span className="code-panel-filename">{langInfo.label}</span>
+              <span className="code-panel-filename">
+                {activeChallenge ? `${activeChallenge.packId} • L${activeChallenge.levelNumber}` : langInfo.label}
+              </span>
+              {!activeChallenge && code.trim() && (
+                <span className={`runtime-tier-pill tier-${effectiveRuntime.tier}`}>
+                  {effectiveRuntime.badgeLabel}
+                </span>
+              )}
             </div>
           </div>
 
+          <div
+            ref={tablistRef}
+            className="inspector-tablist"
+            role="tablist"
+            focusgroup="tablist nomemory"
+            aria-label="Inspector view"
+          >
+            <button
+              type="button"
+              role="tab"
+              id="inspector-tab-code"
+              aria-selected={activeTab === 'code'}
+              focusgroupstart={activeTab === 'code' ? '' : undefined}
+              className="inspector-tab-btn"
+              onClick={() => setActiveTab('code')}
+            >
+              <CodeIcon size={15} />
+              <span>Code</span>
+            </button>
+            {stageApplicability.applicable && (
+              <button
+                type="button"
+                role="tab"
+                id="inspector-tab-stage"
+                aria-selected={activeTab === 'stage'}
+                focusgroupstart={activeTab === 'stage' ? '' : undefined}
+                className="inspector-tab-btn"
+                onClick={() => {
+                  setActiveTab('stage');
+                  if (!stageSession && code.trim()) {
+                    const sim = executeStageProgram(code, currentLanguage, {
+                      ...(activeChallenge?.stageContext || {}),
+                      requireExplicitInputs: !activeChallenge && stageApplicability.requiresInputs,
+                      userInputs: collectedStageInputs,
+                    });
+                    setStageSession(sim);
+                  }
+                }}
+              >
+                <HeroRunPlayIcon size={13} />
+                <span>Stage</span>
+              </button>
+            )}
+            <button
+              type="button"
+              role="tab"
+              id="inspector-tab-console"
+              aria-selected={activeTab === 'console'}
+              focusgroupstart={activeTab === 'console' ? '' : undefined}
+              className="inspector-tab-btn"
+              onClick={() => setActiveTab('console')}
+            >
+              <ConsoleIcon size={15} />
+              <span>Console</span>
+              {hasConsoleRun && (
+                <span
+                  className={`console-status-dot ${
+                    isExecuting ? 'running' : executionError ? 'error' : 'success'
+                  }`}
+                  aria-hidden="true"
+                />
+              )}
+            </button>
+          </div>
+
           <div className="code-panel-action-pod">
-            <button
-              type="button"
-              className="action-btn run"
-              onClick={handleRunCode}
-              title={`Execute ${langInfo.name} Code`}
-              disabled={isExecuting}
-            >
-              <FiPlay />
-            </button>
-            <button
-              type="button"
-              className="action-btn copy"
-              onClick={handleCopy}
-              title="Copy Code to Clipboard"
-            >
-              {copied ? <FiCheck style={{ color: '#22c55e' }} /> : <FiClipboard />}
-            </button>
+            {activeTab !== 'stage' && !isLocalIdeOnly && effectiveRuntime.canRunInBrowser && (
+              <button
+                type="button"
+                className="action-btn run"
+                onClick={handleRunCode}
+                title={
+                  isPyodideTier
+                    ? 'Run in Browser Python WASM'
+                    : `Run ${langInfo.name} in Browser Sandbox`
+                }
+                aria-label={`Run ${langInfo.name} Code`}
+                disabled={isExecuting}
+              >
+                <RunIcon size={17} />
+              </button>
+            )}
+            {activeTab !== 'stage' && !isLocalIdeOnly && effectiveRuntime.canStepDebug && (
+              <button
+                type="button"
+                className={`action-btn step-debug ${debugSession ? 'is-active' : ''}`}
+                onClick={handleStartDebug}
+                title="Step-Through Debugger & Watch"
+                aria-label="Start Step Debugger"
+                disabled={isExecuting || !code.trim()}
+              >
+                <StepOverIcon size={16} />
+              </button>
+            )}
+            {isLocalIdeOnly && code.trim() && (
+              <button
+                type="button"
+                className="action-btn download"
+                onClick={() =>
+                  downloadLocalIdeBundle({
+                    code,
+                    language: currentLanguage,
+                    runtimeInfo: effectiveRuntime,
+                  })
+                }
+                title="Download Starter Bundle (.zip) for Local IDE"
+                aria-label="Download Project Bundle for Local IDE"
+              >
+                <DownloadIcon size={16} />
+              </button>
+            )}
+            {(activeTab !== 'stage' || isSplitView) && (
+              <>
+                <button
+                  type="button"
+                  className={`action-btn line-numbers ${showLineNumbers ? 'is-active' : ''}`}
+                  onClick={() => setShowLineNumbers((prev) => !prev)}
+                  title="Toggle Line Numbers"
+                  aria-label="Toggle Line Numbers"
+                  aria-pressed={showLineNumbers}
+                >
+                  <LineNumberIcon size={15} />
+                </button>
+                <button
+                  type="button"
+                  className="action-btn copy"
+                  onClick={handleCopy}
+                  title="Copy Content"
+                  aria-label={copied ? 'Copied to Clipboard' : 'Copy Content'}
+                >
+                  {copied ? <CheckIcon size={16} /> : <CopyIcon size={16} />}
+                </button>
+              </>
+            )}
+            {onToggleSplitView && (
+              <button
+                type="button"
+                className={`action-btn split ${isSplitView ? 'is-active' : ''}`}
+                onClick={onToggleSplitView}
+                title="Toggle Split View"
+                aria-label="Toggle Split View"
+                aria-pressed={isSplitView}
+              >
+                <SplitViewIcon size={15} />
+              </button>
+            )}
             <button
               type="button"
               className="action-btn download"
               onClick={onDownload}
               title={`Download ${langInfo.label}`}
+              aria-label={`Download ${langInfo.label}`}
             >
-              <FiDownload />
+              <DownloadIcon size={16} />
+            </button>
+            <button
+              type="button"
+              className="action-btn expand"
+              onClick={() => setShowExecutionModal(true)}
+              title="Expand Execution Console"
+              aria-label="Expand Execution Console"
+            >
+              <ExpandModalIcon size={16} />
             </button>
             <button
               type="button"
               className="action-btn toggle"
               onClick={onToggleCollapse}
-              title={isCollapsed ? 'Expand Code View' : 'Hide Code View'}
+              title={isCollapsed ? 'Open Inspector' : 'Hide Inspector'}
+              aria-label={isCollapsed ? 'Open Inspector' : 'Hide Inspector'}
             >
-              {isCollapsed ? <FiEye /> : <FiEyeOff />}
+              {isCollapsed ? <ShowPanelIcon size={16} /> : <HidePanelIcon size={16} />}
             </button>
           </div>
         </div>
 
-        {/* Code Body */}
-        <div className="code-content-wrapper">
-          {!code?.trim() ? (
-            <div className="code-empty-state">
-              <div className="empty-state-icon">
-                <FiCode />
+        {activeChallenge && (
+          <ChallengeBanner
+            challenge={activeChallenge}
+            blockCount={challengeBlockCount}
+            result={challengeResult}
+            hasNext={hasNextChallenge}
+            onRunChallenge={onRunChallenge}
+            onResetChallenge={onResetChallenge}
+            onClearChallenge={onClearChallenge}
+            onNextLevel={onNextChallenge}
+            onExitChallenge={onExitChallenge}
+            onOpenCodeBridge={() => setActiveTab((t) => (t === 'code' ? 'stage' : 'code'))}
+          />
+        )}
+
+        {/* Tab Panel 1: Generated Source Code */}
+        <div
+          role="tabpanel"
+          aria-labelledby="inspector-tab-code"
+          tabIndex={activeTab === 'code' || isSplitView ? 0 : undefined}
+          hidden={activeTab !== 'code' && !isSplitView}
+          className="inspector-tabpanel inspector-tabpanel-code"
+        >
+          <div ref={codeWrapperRef} className="code-content-wrapper" onClick={handleCodeWrapperClick}>
+            {!code?.trim() ? (
+              <div className="code-empty-state">
+                <div className="empty-state-icon">
+                  <CodeIcon size={24} />
+                </div>
+                <h4 className="empty-state-title">No Code Yet</h4>
+                <p className="empty-state-desc">
+                  Snap blocks onto the canvas to generate {langInfo.name} code.
+                </p>
               </div>
-              <h4 className="empty-state-title">No Blocks Placed</h4>
-              <p className="empty-state-desc">
-                Drag blocks from the toolbox onto the canvas to generate live {langInfo.name} code.
-              </p>
-            </div>
-          ) : (
-            <Editor
-              value={code}
-              onValueChange={() => {}}
-              highlight={(code) => {
-                const lang = (currentLanguage || 'python').toLowerCase();
-                const grammar = languages[lang] || languages.python;
-                return highlight(code, grammar, lang);
-              }}
-              padding={16}
-              className="code-editor"
-              style={{
-                fontFamily: 'var(--font-mono, monospace)',
-                fontSize: 13.5,
-              }}
+            ) : (
+              <div className="code-editor-surface">
+                {showLineNumbers && (
+                  <div className="code-line-gutter" aria-hidden="true">
+                    {codeLines.map((lineText, idx) => {
+                      const lineNum = idx + 1;
+                      const isActive = effectiveActiveLine === lineNum;
+                      return (
+                        <button
+                          key={lineNum}
+                          type="button"
+                          className={`code-line-num ${isActive ? 'active' : ''}`}
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            onLocateCodeLine?.(lineText);
+                          }}
+                          title={`Locate block for line ${lineNum}`}
+                        >
+                          {lineNum}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <div className="code-editor-stage">
+                  {effectiveActiveLine && effectiveActiveLine <= codeLines.length && (
+                    <div
+                      className={`code-active-line-band ${activeDebugStep ? 'debug-active' : ''}`}
+                      style={{ top: `${14 + (effectiveActiveLine - 1) * 21}px` }}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <Editor
+                    value={code}
+                    onValueChange={() => {}}
+                    highlight={(src) => highlightCode(src, currentLanguage)}
+                    padding={14}
+                    className="code-editor"
+                    style={{
+                      fontFamily: 'var(--font-mono, monospace)',
+                      fontSize: 13,
+                      lineHeight: '21px',
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Tab Panel 2: Live Interactive Visual Stage */}
+        {stageApplicability.applicable && (
+          <div
+            role="tabpanel"
+            aria-labelledby="inspector-tab-stage"
+            tabIndex={activeTab === 'stage' || showSplitStage ? 0 : undefined}
+            hidden={activeTab !== 'stage' && !showSplitStage}
+            className="inspector-tabpanel inspector-tabpanel-stage"
+          >
+            <VisualStage
+              session={stageSession}
+              stageMeta={stageApplicability}
+              challengeConfig={activeChallenge ? { kind: activeChallenge.kind, targetSegments: activeChallenge.targetSegments, ...(activeChallenge.stageContext || {}) } : null}
+              onRunStage={activeChallenge ? onRunChallenge : handleRunStage}
+              onRequestConsoleInputs={handleRunCode}
+              onPreviewSampleStage={handlePreviewSampleStage}
+              onHighlightCodeLine={onLocateCodeLine}
+              onHighlightStageLine={setStageActiveLine}
+              isChallengeMode={Boolean(activeChallenge)}
             />
-          )}
+          </div>
+        )}
+
+        {/* Tab Panel 3: Live Inline Output Console */}
+        <div
+          role="tabpanel"
+          aria-labelledby="inspector-tab-console"
+          tabIndex={activeTab === 'console' || (isSplitView && !showSplitStage) ? 0 : undefined}
+          hidden={activeTab !== 'console' && !(isSplitView && !showSplitStage)}
+          className="inspector-tabpanel inspector-tabpanel-console"
+        >
+          <div className="console-inline-wrapper">
+            <div className="console-status-bar">
+              {isExecuting ? (
+                <span className="status-pill running" role="status">
+                  <span className="pulse-dot" aria-hidden="true" /> Running...
+                </span>
+              ) : isLocalIdeOnly && code.trim() ? (
+                <span className="runtime-tier-pill tier-local-ide" role="status">
+                  {effectiveRuntime.badgeLabel}
+                </span>
+              ) : debugSession ? (
+                <span className="status-pill running" role="status">
+                  Debug Step {debugSession.stepIndex + 1}/{debugSession.steps.length}
+                </span>
+              ) : executionError ? (
+                <span className="status-pill error" role="status">
+                  Runtime Error
+                </span>
+              ) : awaitingPrompt ? (
+                <span className="status-pill running" role="status">
+                  Awaiting Stdin
+                </span>
+              ) : executionOutput ? (
+                <span className="status-pill success" role="status">
+                  Success
+                </span>
+              ) : (
+                <span className={`runtime-tier-pill tier-${effectiveRuntime.tier}`}>
+                  {effectiveRuntime.badgeLabel}
+                </span>
+              )}
+              {!isLocalIdeOnly && (
+                <button
+                  type="button"
+                  className="console-expand-link"
+                  onClick={() => setShowExecutionModal(true)}
+                >
+                  Open Terminal Window
+                </button>
+              )}
+            </div>
+
+            {debugSession && activeDebugStep && (
+              <div className="debug-toolbar-panel">
+                <div className="debug-controls-row">
+                  <button
+                    type="button"
+                    className="debug-ctrl-btn primary"
+                    onClick={handleDebugStep}
+                    disabled={debugSession.stepIndex >= debugSession.steps.length - 1}
+                  >
+                    <StepOverIcon size={13} />
+                    <span>Step</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="debug-ctrl-btn"
+                    onClick={() =>
+                      setDebugSession((prev) =>
+                        prev ? { ...prev, isPlaying: !prev.isPlaying } : prev
+                      )
+                    }
+                  >
+                    {debugSession.isPlaying ? <PauseIcon size={13} /> : <HeroRunPlayIcon size={12} />}
+                    <span>{debugSession.isPlaying ? 'Pause' : 'Play Slow'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="debug-ctrl-btn"
+                    onClick={() => setDebugSession(null)}
+                  >
+                    <span>Reset</span>
+                  </button>
+                </div>
+
+                {Object.keys(activeDebugStep.variables || {}).length > 0 && (
+                  <MemoryBoard
+                    variables={activeDebugStep.variables}
+                    previousVariables={
+                      debugSession.stepIndex > 0
+                        ? debugSession.steps[debugSession.stepIndex - 1]?.variables || null
+                        : null
+                    }
+                  />
+                )}
+              </div>
+            )}
+
+            <div className="console-inline-body">
+              {isExecuting ? (
+                <div className="execution-loading">
+                  <div className="spinner" aria-hidden="true" />
+                  <p className="loading-text">
+                    {executionStatusMsg || `Running ${langInfo.name} in browser...`}
+                  </p>
+                </div>
+              ) : (isLocalIdeOnly || cdnFallbackPrompt) && code.trim() ? (
+                <div className="console-local-ide-card" role="region" aria-label="Local IDE required">
+                  <div className="local-ide-header">
+                    <h4 className="local-ide-title">
+                      {cdnFallbackPrompt
+                        ? 'Offline / WASM CDN Unavailable — Run in Local IDE'
+                        : 'Download & Run in Local IDE'}
+                    </h4>
+                    <span className="runtime-tier-pill tier-local-ide">
+                      {effectiveRuntime.engineLabel}
+                    </span>
+                  </div>
+                  <p className="local-ide-desc">{effectiveRuntime.reason}</p>
+                  {effectiveRuntime.reasons?.length > 0 && (
+                    <div className="local-ide-chips">
+                      {effectiveRuntime.reasons.map((item) => (
+                        <span key={item} className="local-ide-chip">
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="local-ide-cmd-box">
+                    <code>{effectiveRuntime.primaryCommand}</code>
+                    <button
+                      type="button"
+                      className="local-ide-copy-btn"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(effectiveRuntime.ideCommands.join('\n'));
+                        setCmdCopied(true);
+                        setTimeout(() => setCmdCopied(false), 1800);
+                      }}
+                    >
+                      {cmdCopied ? 'Copied' : 'Copy'}
+                    </button>
+                  </div>
+                  <div className="local-ide-actions">
+                    <button
+                      type="button"
+                      className="local-ide-primary-btn"
+                      onClick={() =>
+                        downloadLocalIdeBundle({
+                          code,
+                          language: currentLanguage,
+                          runtimeInfo: effectiveRuntime,
+                        })
+                      }
+                    >
+                      <DownloadIcon size={15} />
+                      <span>Download Project (.zip)</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="local-ide-secondary-btn"
+                      onClick={onDownload}
+                    >
+                      <span>Download {effectiveRuntime.sourceFilename}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : debugSession && activeDebugStep ? (
+                <div className="execution-output debug-logs-view">
+                  {activeDebugStep.logs?.length > 0
+                    ? activeDebugStep.logs.map((line, i) => <div key={i}>{line}</div>)
+                    : <span className="console-idle-label">Stepping line {activeDebugStep.line}: {activeDebugStep.codeLine}</span>}
+                </div>
+              ) : executionError ? (
+                <div className="execution-error">
+                  <pre className="error-body">{executionError}</pre>
+                </div>
+              ) : awaitingPrompt && !isCollapsed && !showExecutionModal ? (
+                <div className="execution-output">
+                  {executionOutput && <div ref={inlineOutputRef} />}
+                  <form className="console-inline-input-form" onSubmit={handleInlineInputSubmit}>
+                    <label htmlFor="console-inline-stdin" className="console-stdin-prompt">
+                      &gt;_ {awaitingPrompt}
+                    </label>
+                    <div className="console-stdin-row">
+                      <input
+                        id="console-inline-stdin"
+                        type="text"
+                        className="console-stdin-input"
+                        placeholder="Type input and press Enter..."
+                        value={inlineInputVal}
+                        onChange={(e) => setInlineInputVal(e.target.value)}
+                        autoFocus
+                        disabled={isSubmittingInput}
+                      />
+                      <button
+                        type="submit"
+                        className="console-stdin-send"
+                        disabled={isSubmittingInput}
+                      >
+                        <EnterKeyIcon size={13} />
+                        <span>Send</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="console-stdin-cancel"
+                        onClick={() => {
+                          setAwaitingPrompt('');
+                          setOfflineMode(false);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              ) : executionOutput ? (
+                <div ref={inlineOutputRef} className="execution-output" />
+              ) : (
+                <div className="code-empty-state">
+                  <div className="empty-state-icon">
+                    <ConsoleIcon size={24} />
+                  </div>
+                  <h4 className="empty-state-title">Console Idle</h4>
+                  <p className="empty-state-desc">
+                    Click Run or press Ctrl+Enter to execute in your browser.
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Modals */}
-      <CodeExecutionModal
-        isOpen={showExecutionModal}
-        onClose={() => setShowExecutionModal(false)}
-        output={executionOutput}
-        isLoading={isExecuting}
-        error={executionError}
-        language={currentLanguage}
-      />
+      {/* Expanded Console Modal (for graphics/charts or enlarged terminal view) */}
+      {showExecutionModal && (
+        <Suspense fallback={null}>
+          <CodeExecutionModal
+            isOpen={showExecutionModal}
+            onClose={() => setShowExecutionModal(false)}
+            output={executionOutput}
+            isLoading={isExecuting}
+            error={executionError}
+            language={currentLanguage}
+          />
+        </Suspense>
+      )}
 
-      <InputPromptModal
-        isOpen={!!awaitingPrompt}
-        prompt={awaitingPrompt}
-        onSubmit={submitUserInput}
-        onCancel={() => { setAwaitingPrompt(''); setExecId(null); }}
-        isSubmitting={isSubmittingInput}
-      />
+      {Boolean(awaitingPrompt) && (isCollapsed || showExecutionModal) && (
+        <Suspense fallback={null}>
+          <InputPromptModal
+            isOpen={!!awaitingPrompt}
+            prompt={awaitingPrompt}
+            onSubmit={submitUserInput}
+            onCancel={() => {
+              setAwaitingPrompt('');
+              setOfflineMode(false);
+            }}
+            isSubmitting={isSubmittingInput}
+          />
+        </Suspense>
+      )}
     </>
   );
-}
+});
+
+export default CodePanel;

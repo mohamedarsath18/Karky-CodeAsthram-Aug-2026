@@ -1,0 +1,21 @@
+{
+  "name": "CodeAsthram — Visual Block Programming Studio",
+  "short_name": "CodeAsthram",
+  "description": "Offline-ready Visual Block Studio for Python, JavaScript, Java, Play Lab Puzzles & Interactive STEM Stage Simulations.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F8FC",
+  "theme_color": "#3B5BDB",
+  "icons": [
+    {
+      "src": "/assets/codeasthram-icon.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/assets/codeasthram-icon.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

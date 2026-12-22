@@ -84,22 +84,27 @@ const setFieldValue = (workspace, blockId, fieldName, value) => {
 export const applyActions = (workspace, actions) => {
   if (!workspace || !actions) return;
 
-  actions.forEach(action => {
-    switch (action.type) {
-      case 'clearWorkspace':
-        workspace.clear();
-        break;
-      case 'addBlock':
-        addBlockFromXml(workspace, action.blockXml);
-        break;
-      case 'connect':
-        connectBlocks(workspace, action.childBlockId, action.parentBlockId, action.connectionName);
-        break;
-      case 'setField':
-        setFieldValue(workspace, action.blockId, action.fieldName, action.value);
-        break;
-      default:
-        console.warn(`Unknown tutorial action type: ${action.type}`);
-    }
-  });
+  Blockly.Events.setGroup(true);
+  try {
+    actions.forEach(action => {
+      switch (action.type) {
+        case 'clearWorkspace':
+          workspace.clear();
+          break;
+        case 'addBlock':
+          addBlockFromXml(workspace, action.blockXml);
+          break;
+        case 'connect':
+          connectBlocks(workspace, action.childBlockId, action.parentBlockId, action.connectionName);
+          break;
+        case 'setField':
+          setFieldValue(workspace, action.blockId, action.fieldName, action.value);
+          break;
+        default:
+          console.warn(`Unknown tutorial action type: ${action.type}`);
+      }
+    });
+  } finally {
+    Blockly.Events.setGroup(false);
+  }
 };

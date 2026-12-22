@@ -19,11 +19,28 @@ import functools
 import concurrent.futures
 import atexit
 import os
+import posixpath
+import tempfile
 import json
 import csv
 import io
 import sqlite3
 import inspect
+from urllib.parse import urlparse
+
+SANDBOX_DATA_DIR = os.path.realpath(os.path.join(tempfile.gettempdir(), "codeasthram_sandbox"))
+os.makedirs(SANDBOX_DATA_DIR, exist_ok=True)
+
+
+def _resolve_sandbox_path(path: str):
+    """Resolves a relative/virtual path strictly inside SANDBOX_DATA_DIR to prevent path traversal."""
+    if not isinstance(path, str) or not path.strip():
+        raise ValueError("Invalid file path")
+    clean_rel = path.replace("\\", "/").lstrip("/")
+    resolved = os.path.realpath(os.path.join(SANDBOX_DATA_DIR, clean_rel))
+    if os.path.commonpath([SANDBOX_DATA_DIR, resolved]) != SANDBOX_DATA_DIR:
+        raise ValueError("Access outside sandbox directory is not permitted")
+    return resolved
 
 # --- Core Fundamentals Runtime Helpers ---
 
@@ -171,11 +188,12 @@ def fix_encoding(text):
         return "Error: The 'ftfy' library is required for this block."
 
 def render_jinja(template_str, context):
-    """Renders a Jinja2 template."""
+    """Renders a Jinja2 template in a sandboxed environment with autoescaping."""
     try:
-        from jinja2 import Template
-        template = Template(template_str)
-        return template.render(context)
+        from jinja2.sandbox import SandboxedEnvironment
+        env = SandboxedEnvironment(autoescape=True)
+        template = env.from_string(template_str)
+        return template.render(context if isinstance(context, dict) else {})
     except ImportError:
         return "Error: The 'jinja2' library is required for this block."
     except Exception as e:
@@ -184,10 +202,10 @@ def render_jinja(template_str, context):
 def render_safe_template(template_str, context):
     """Renders a Jinja2 template in a sandboxed environment."""
     try:
-        from jinja2 import SandboxedEnvironment
-        env = SandboxedEnvironment()
+        from jinja2.sandbox import SandboxedEnvironment
+        env = SandboxedEnvironment(autoescape=True)
         template = env.from_string(template_str)
-        return template.render(context)
+        return template.render(context if isinstance(context, dict) else {})
     except ImportError:
         return "Error: The 'jinja2' library is required for this block."
     except Exception as e:
@@ -333,7 +351,10 @@ class VirtualFileSystem:
         self._fs = {"/": {}}
 
     def _normalize_path(self, path):
-        return os.path.normpath(os.path.join("/", path))
+        if not isinstance(path, str):
+            raise ValueError("Path must be a string")
+        cleaned = path.replace("\\", "/")
+        return posixpath.normpath(posixpath.join("/", cleaned))
 
     def _get_node(self, path, create=False):
         parts = self._normalize_path(path).strip("/").split("/")
@@ -447,7 +468,7 @@ def to_json(data):
     try:
         return json.dumps(data, indent=2)
     except TypeError as e:
-        return f'{{"error": "Object not serializable", "details": "{e}"}}'
+        return json.dumps({"error": "Object not serializable", "details": str(e)})
 
 def from_json(json_string):
     """Safely deserializes a JSON string to a Python object."""
@@ -539,10 +560,10 @@ try:
         Boolean,
         MetaData,
         exc,
-        Integer,
     )
 except ImportError:
     create_engine = None
+    Table = Column = Integer = String = Float = Boolean = MetaData = exc = None
 
 # Mapping from string names to SQLAlchemy types
 _db_type_map = {
@@ -550,7 +571,7 @@ _db_type_map = {
     "STRING": String,
     "FLOAT": Float,
     "BOOLEAN": Boolean,
-}
+} if create_engine else {}
 
 def db_create_engine(connection_string='sqlite:///:memory:'):
     """Creates a new SQLAlchemy engine."""
@@ -727,11 +748,8 @@ def log_debug(message, data=None):
         print(f"DEBUG: {message}")
 
 def log_to_file(path, message):
-    """Logs a message to a file."""
-    # This is a potentially unsafe operation, but it's in a gated suite.
-    # In a real scenario, you would want to sanitize the path.
-    with open(path, 'a') as f:
-        f.write(message + '\n')
+    """Logs a message to a file inside the in-memory virtual filesystem."""
+    return vfs.append_file(path, f"{message}\n")
 
 def capture_stacktrace():
     """Captures the current stacktrace."""
@@ -894,14 +912,20 @@ try:
 except ImportError:
     requests = None
 
+ALLOWED_DOMAINS = {"api.example.com", "data.example.org", "localhost"}
+DEFAULT_HTTP_TIMEOUT = 10
+
 def _is_domain_allowed_sync(url):
-    from urllib.parse import urlparse
+    if not isinstance(url, str):
+        return False
     try:
-        domain = urlparse(url).netloc
-        # Allow requests to localhost without specifying port
-        if ':' in domain:
-            domain = domain.split(':')[0]
-        return domain in ALLOWED_DOMAINS
+        parsed = urlparse(url)
+        if parsed.scheme not in ("http", "https"):
+            return False
+        if parsed.username is not None or parsed.password is not None:
+            return False
+        hostname = (parsed.hostname or "").lower()
+        return hostname in ALLOWED_DOMAINS
     except Exception:
         return False
 
@@ -912,7 +936,13 @@ def requests_get(url, headers=None, params=None):
     if not _is_domain_allowed_sync(url):
         return {"error": "Domain not allowed"}
     try:
-        response = requests.get(url, headers=headers, params=params)
+        response = requests.get(
+            url,
+            headers=headers,
+            params=params,
+            timeout=DEFAULT_HTTP_TIMEOUT,
+            allow_redirects=False,
+        )
         response.raise_for_status()
         try:
             return response.json()
@@ -928,7 +958,14 @@ def requests_post(url, data=None, json_data=None, headers=None):
     if not _is_domain_allowed_sync(url):
         return {"error": "Domain not allowed"}
     try:
-        response = requests.post(url, data=data, json=json_data, headers=headers)
+        response = requests.post(
+            url,
+            data=data,
+            json=json_data,
+            headers=headers,
+            timeout=DEFAULT_HTTP_TIMEOUT,
+            allow_redirects=False,
+        )
         response.raise_for_status()
         try:
             return response.json()
@@ -944,7 +981,14 @@ def requests_put(url, data=None, json_data=None, headers=None):
     if not _is_domain_allowed_sync(url):
         return {"error": "Domain not allowed"}
     try:
-        response = requests.put(url, data=data, json=json_data, headers=headers)
+        response = requests.put(
+            url,
+            data=data,
+            json=json_data,
+            headers=headers,
+            timeout=DEFAULT_HTTP_TIMEOUT,
+            allow_redirects=False,
+        )
         response.raise_for_status()
         return {"status_code": response.status_code}
     except requests.exceptions.RequestException as e:
@@ -957,7 +1001,12 @@ def requests_delete(url, headers=None):
     if not _is_domain_allowed_sync(url):
         return {"error": "Domain not allowed"}
     try:
-        response = requests.delete(url, headers=headers)
+        response = requests.delete(
+            url,
+            headers=headers,
+            timeout=DEFAULT_HTTP_TIMEOUT,
+            allow_redirects=False,
+        )
         response.raise_for_status()
         return {"status_code": response.status_code}
     except requests.exceptions.RequestException as e:
@@ -1021,22 +1070,15 @@ def fastapi_stop_server():
 
 # --- Async IO & Networking Runtime Helpers ---
 
-ALLOWED_DOMAINS = {"api.example.com", "data.example.org", "localhost"}
-
 def _is_domain_allowed(url):
-    import httpx
-    try:
-        domain = httpx.URL(url).host
-        return domain in ALLOWED_DOMAINS
-    except Exception:
-        return False
+    return _is_domain_allowed_sync(url)
 
 async def async_http_get(url: str, headers: dict = None):
     """Makes a safe, async GET request to a whitelisted domain."""
     import httpx
     if not _is_domain_allowed(url):
         return {"error": "Domain not allowed"}
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=DEFAULT_HTTP_TIMEOUT, follow_redirects=False) as client:
         try:
             response = await client.get(url, headers=headers)
             response.raise_for_status()
@@ -1054,7 +1096,7 @@ async def async_http_post(url: str, data: dict = None, json: dict = None, header
     import httpx
     if not _is_domain_allowed(url):
         return {"error": "Domain not allowed"}
-    async with httpx.AsyncClient() as client:
+    async with httpx.AsyncClient(timeout=DEFAULT_HTTP_TIMEOUT, follow_redirects=False) as client:
         try:
             response = await client.post(url, data=data, json=json, headers=headers)
             response.raise_for_status()
@@ -1069,53 +1111,65 @@ async def async_http_post(url: str, data: dict = None, json: dict = None, header
 
 # --- Regex Helpers ---
 
+def _compile_regex(pattern):
+    import re
+    if isinstance(pattern, re.Pattern):
+        return pattern
+    if not isinstance(pattern, str):
+        raise TypeError("Regex pattern must be a string or compiled pattern")
+    return re.compile(pattern)
+
 def re_compile(pattern):
     """Compiles a regular expression pattern."""
     import re
     try:
-        return re.compile(pattern)
-    except re.error as e:
+        return _compile_regex(pattern)
+    except (re.error, TypeError) as e:
         return {"error": "Invalid regex pattern", "details": str(e)}
 
 def re_search(pattern, string):
     """Searches for a pattern in a string."""
     import re
-    if isinstance(pattern, str):
-        try:
-            pattern = re.compile(pattern)
-        except re.error as e:
-            return {"error": "Invalid regex pattern", "details": str(e)}
-    return pattern.search(string)
+    if not isinstance(string, str):
+        return {"error": "Input must be a string"}
+    try:
+        compiled = _compile_regex(pattern)
+        return compiled.search(string)
+    except (re.error, TypeError) as e:
+        return {"error": "Invalid regex pattern", "details": str(e)}
 
 def re_match(pattern, string):
     """Matches a pattern at the beginning of a string."""
     import re
-    if isinstance(pattern, str):
-        try:
-            pattern = re.compile(pattern)
-        except re.error as e:
-            return {"error": "Invalid regex pattern", "details": str(e)}
-    return pattern.match(string)
+    if not isinstance(string, str):
+        return {"error": "Input must be a string"}
+    try:
+        compiled = _compile_regex(pattern)
+        return compiled.match(string)
+    except (re.error, TypeError) as e:
+        return {"error": "Invalid regex pattern", "details": str(e)}
 
 def re_findall(pattern, string):
     """Finds all occurrences of a pattern in a string."""
     import re
-    if isinstance(pattern, str):
-        try:
-            pattern = re.compile(pattern)
-        except re.error as e:
-            return {"error": "Invalid regex pattern", "details": str(e)}
-    return pattern.findall(string)
+    if not isinstance(string, str):
+        return {"error": "Input must be a string"}
+    try:
+        compiled = _compile_regex(pattern)
+        return compiled.findall(string)
+    except (re.error, TypeError) as e:
+        return {"error": "Invalid regex pattern", "details": str(e)}
 
 def re_sub(pattern, repl, string):
     """Substitutes a pattern in a string."""
     import re
-    if isinstance(pattern, str):
-        try:
-            pattern = re.compile(pattern)
-        except re.error as e:
-            return {"error": "Invalid regex pattern", "details": str(e)}
-    return pattern.sub(repl, string)
+    if not isinstance(string, str) or not isinstance(repl, str):
+        return {"error": "Replacement and target must be strings"}
+    try:
+        compiled = _compile_regex(pattern)
+        return compiled.sub(repl, string)
+    except (re.error, TypeError) as e:
+        return {"error": "Invalid regex pattern", "details": str(e)}
 
 # --- Itertools Helpers ---
 
@@ -1202,11 +1256,15 @@ def os_path_isdir(path):
     return os.path.isdir(path)
 
 def df_load_csv(path):
-    """Loads a DataFrame from a CSV file."""
+    """Loads a DataFrame from a CSV file in the virtual filesystem or sandbox directory."""
     pd = _get_pandas()
     if not pd:
         return {"error": "The 'pandas' library is required for this block."}
-    return pd.read_csv(path)
+    vfs_content = vfs.read_file(path)
+    if isinstance(vfs_content, str):
+        return pd.read_csv(io.StringIO(vfs_content))
+    safe_path = _resolve_sandbox_path(path)
+    return pd.read_csv(safe_path)
 
 def df_head(df, n):
     """Returns the first n rows of a DataFrame."""
@@ -1300,6 +1358,8 @@ def model_define(type, params):
     model_class = models.get(type)
     if not model_class:
         return {"error": f"Model type '{type}' not supported."}
+    if not isinstance(params, dict):
+        return {"error": "Model parameters must be a dictionary."}
     return model_class(**params)
 
 def model_train(model, x, y):
@@ -1313,20 +1373,27 @@ def model_predict(model, x):
     return model.predict(x)
 
 def model_save(model, path):
-    """Saves a machine learning model to a file."""
+    """Saves a machine learning model safely inside the sandbox directory."""
     try:
         import joblib
-        joblib.dump(model, path)
+        safe_path = _resolve_sandbox_path(path)
+        os.makedirs(os.path.dirname(safe_path), exist_ok=True)
+        joblib.dump(model, safe_path)
     except ImportError:
         print("Error: The 'joblib' library is required to save models.")
+    except ValueError as e:
+        print(f"Error: {e}")
 
 def model_load(path):
-    """Loads a machine learning model from a file."""
+    """Loads a machine learning model strictly from the sandbox directory."""
     try:
         import joblib
-        return joblib.load(path)
+        safe_path = _resolve_sandbox_path(path)
+        return joblib.load(safe_path)
     except ImportError:
         return "Error: The 'joblib' library is required to load models."
+    except ValueError as e:
+        return f"Error: {e}"
 
 def model_eval(metrics):
     """Evaluates a machine learning model (dummy implementation)."""
@@ -1444,10 +1511,12 @@ def plot_legend():
         plt.legend()
 
 def plot_savefig(path):
-    """Saves the current figure to a file."""
+    """Saves the current figure safely inside the sandbox directory."""
     plt = _get_matplotlib()
     if plt:
-        plt.savefig(path)
+        safe_path = _resolve_sandbox_path(path)
+        os.makedirs(os.path.dirname(safe_path), exist_ok=True)
+        plt.savefig(safe_path)
 
 def plot_set_title(title):
     """Sets the title of the current plot."""

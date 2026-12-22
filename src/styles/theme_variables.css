@@ -1,174 +1,291 @@
 /* src/styles/theme_variables.css */
 
 /* =========================================================================
-   LIGHT MODE: Calibrated for zero eye-strain (Soft Porcelain, Slate & Glass)
+   DESIGN SYSTEM TOKENS — Architectural Studio (Alabaster & Obsidian)
    ========================================================================= */
-:root, [data-theme="light"] {
-  /* Brand Accent Tokens */
-  --primary-500: #2563eb;   /* Modern Royal Indigo-Blue */
-  --primary-600: #1d4ed8;
-  --accent-500: #f59e0b;    /* Warm Amber Gold */
-  --accent-600: #d97706;
+:root {
+  color-scheme: light dark;
+  --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-comfort: 'Lexend', 'Plus Jakarta Sans', 'Inter', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --ui-line-height: 1.5;
+  --ui-tracking: 0;
+  --target-size: 24px;
+  --in-oklab: ;
+  --in-oklch: ;
 
-  /* Surfaces & Backgrounds */
-  --bg-0: #f8fafc;          /* Calibrated soft porcelain slate workspace */
-  --surface-1: #ffffff;     /* Elevated crisp card surface */
-  --muted-1: #f1f5f9;       /* Neutral zinc/slate sidebar & sub-panels */
-  
-  /* Typography Tokens */
-  --text: #0f172a;          /* Slate 900 primary text */
-  --muted-text: #64748b;    /* Slate 500 secondary text */
-  --text-dark: #0f172a;
-  --text-white: #ffffff;
+  /* Restrained Category Accents */
+  --studio-cobalt: #3B5BDB;
+  --studio-coral: #D9644A;
+  --studio-mint: #0F9488;
+  --studio-iris: #6D4AE2;
+  --studio-meadow: #15803D;
+  --studio-sky: #2563EB;
+  --studio-berry: #BE3455;
+  --studio-amber: #C97A16;
+  --studio-sage: #2A8579;
 
-  /* Status Colors */
-  --success: #10b981;
-  --danger: #ef4444;
-  --info: #0284c7;
+  /* Active Language Accent Triad (Python default) */
+  --lang-prism-a: #3B5BDB;
+  --lang-prism-b: #0F9488;
+  --lang-prism-c: #6D4AE2;
+}
 
-  /* Elevation, Focus, Borders */
-  --focus-ring: rgba(37, 99, 235, 0.25);
-  --shadow-1: 0 4px 20px -2px rgba(15, 23, 42, 0.06), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
-  --shadow-lg: 0 12px 32px -4px rgba(15, 23, 42, 0.12);
+[data-language="javascript"] {
+  --lang-prism-a: #B45309;
+  --lang-prism-b: #0F9488;
+  --lang-prism-c: #3B5BDB;
+}
 
-  /* Code & Editor Panels */
-  --editor-bg: #f8fafc;
-  --editor-gutter: #e2e8f0;
-  --editor-cursor: #2563eb;
-  --editor-selection: rgba(37, 99, 235, 0.12);
+[data-language="java"] {
+  --lang-prism-a: #BE3455;
+  --lang-prism-b: #3B5BDB;
+  --lang-prism-c: #6D4AE2;
+}
 
-  /* App Workspace & Sidebar */
-  --workspace-bg: var(--bg-0);
-  --text-primary: var(--text);
-  --text-secondary: var(--muted-text);
-  
-  /* Toolbox */
-  --toolbox-bg: #f8fafc;
-  --toolbox-fg: #1e293b;
-  --toolbox-pod-bg: rgba(15, 23, 42, 0.05);
-  --toolbox-icon-filter: none;
-  --toolbox-border: #e2e8f0;
-  --toolbox-hover-bg: rgba(37, 99, 235, 0.06);
-  --toolbox-selected-bg: rgba(37, 99, 235, 0.10);
+[data-comfort="true"] {
+  --font-sans: var(--font-comfort);
+  --ui-line-height: 1.65;
+  --ui-tracking: 0.014em;
+}
 
-  /* Modern Frosted Header Bar */
-  --toolbar-bg: rgba(255, 255, 255, 0.88);
-  --toolbar-text: #0f172a;
-  --toolbar-border: #e2e8f0;
-  --panel-bg: var(--surface-1);
-  --panel-border: #e2e8f0;
+@supports (background: linear-gradient(in oklab, white, black)) {
+  :root {
+    --in-oklab: in oklab;
+    --in-oklch: in oklch;
+  }
+}
 
-  /* Control Capsule (Pill Bar) */
-  --capsule-bg-color: rgba(241, 245, 249, 0.90);
-  --capsule-border-color: rgba(203, 213, 225, 0.80);
-  --capsule-divider-glow: rgba(203, 213, 225, 0.90);
-  --toolbar-icon-color: #334155;
-  --button-hover-glow: rgba(37, 99, 235, 0.15);
+@media (pointer: coarse) {
+  :root {
+    --target-size: 44px;
+  }
+}
 
-  /* Alpha Helpers */
-  --primary-a04: rgba(37, 99, 235, 0.04);
-  --primary-a08: rgba(37, 99, 235, 0.08);
-  --primary-a12: rgba(37, 99, 235, 0.12);
-  --primary-a16: rgba(37, 99, 235, 0.16);
-  --primary-a30: rgba(37, 99, 235, 0.30);
-  --accent-a15: rgba(245, 158, 11, 0.15);
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
 }
 
 /* =========================================================================
-   DARK MODE: Calibrated for deep focus (Obsidian, Midnight & Neon Glass)
+   LIGHT MODE: Architectural Warm Stone-Alabaster & Indigo Graphite
    ========================================================================= */
-[data-theme="dark"] {
-  /* Brand Accent Tokens */
-  --primary-500: #3b82f6;   /* Electric Sapphire */
-  --primary-600: #60a5fa;
-  --accent-500: #fbbf24;    /* Warm Amber */
-  --accent-600: #f59e0b;
+:root,
+[data-theme="light"] {
+  --primary-500: #3B5BDB;
+  --primary-600: #2F4CC7;
+  --accent-500: #0F9488;
+  --accent-600: #0B7A70;
 
-  /* Surfaces & Backgrounds */
-  --bg-0: #090d16;          /* Deep Obsidian dark */
-  --surface-1: #0f172a;     /* Midnight Slate 900 */
-  --muted-1: #0d1527;       /* Dark Indigo sub-surface */
+  /* Warm Architectural Surfaces */
+  --bg-0: #F5F4F0;
+  --surface-1: #FFFFFF;
+  --surface-2: #EEEDE8;
+  --muted-1: #F2F1EC;
+  --glass-surface: rgba(255, 255, 255, 0.94);
+  --glass-surface-strong: rgba(255, 255, 255, 0.988);
+  --glass-highlight: rgba(255, 255, 255, 0.92);
+  --backdrop-grid-stroke: rgba(17, 20, 28, 0.055);
 
-  /* Typography Tokens */
-  --text: #f8fafc;          /* Slate 50 primary text */
-  --muted-text: #94a3b8;    /* Slate 400 secondary text */
-  --text-dark: #0f172a;
-  --text-white: #ffffff;
+  /* Tonal Topographic Wave Palette (subtle, cohesive) */
+  --wave-1: #6379D6;
+  --wave-2: #2E9B8F;
+  --wave-3: #8373C9;
+  --wave-4: #9BA5B8;
+  --wave-orb: #6379D6;
+
+  /* Typography */
+  --text: #111318;
+  --muted-text: #5B6170;
+  --text-dark: #111318;
+  --text-white: #FFFFFF;
 
   /* Status Colors */
-  --success: #34d399;
-  --danger: #f87171;
-  --info: #38bdf8;
+  --success: #15803D;
+  --danger: #BE3455;
+  --info: #2563EB;
 
-  /* Elevation, Focus, Borders */
-  --focus-ring: rgba(59, 130, 246, 0.35);
-  --shadow-1: 0 4px 24px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
+  /* Crisp Borders & Precision Elevation */
+  --border-subtle: rgba(17, 20, 28, 0.09);
+  --border-strong: rgba(17, 20, 28, 0.16);
+  --focus-ring: rgba(59, 91, 219, 0.28);
+  --focus-ring-solid: #2F4CC7;
+  --shadow-1: 0 1px 2px rgba(17, 20, 28, 0.04), 0 4px 14px -2px rgba(17, 20, 28, 0.06);
+  --shadow-lg: 0 4px 12px rgba(17, 20, 28, 0.06), 0 20px 44px -8px rgba(17, 20, 28, 0.12);
+  --shadow-float: 0 1px 3px rgba(17, 20, 28, 0.05), 0 12px 32px -6px rgba(17, 20, 28, 0.11), 0 0 0 1px rgba(255, 255, 255, 0.72) inset;
 
   /* Code & Editor Panels */
-  --editor-bg: #090d16;
-  --editor-gutter: rgba(255, 255, 255, 0.08);
-  --editor-cursor: #fbbf24;
-  --editor-selection: rgba(59, 130, 246, 0.25);
+  --editor-bg: #FAFAF8;
+  --editor-gutter: rgba(17, 20, 28, 0.09);
+  --editor-cursor: #3B5BDB;
+  --editor-selection: rgba(59, 91, 219, 0.14);
 
-  /* App Workspace & Sidebar */
   --workspace-bg: var(--bg-0);
   --text-primary: var(--text);
   --text-secondary: var(--muted-text);
 
-  /* Toolbox */
-  --toolbox-bg: #0b111e;
-  --toolbox-fg: #f8fafc;
-  --toolbox-pod-bg: rgba(255, 255, 255, 0.07);
-  --toolbox-icon-filter: brightness(0) invert(1);
-  --toolbox-border: rgba(255, 255, 255, 0.08);
-  --toolbox-hover-bg: rgba(255, 255, 255, 0.06);
-  --toolbox-selected-bg: rgba(59, 130, 246, 0.18);
+  /* Toolbox & Flyout */
+  --toolbox-bg: rgba(250, 250, 248, 0.84);
+  --flyout-bg: rgba(246, 245, 241, 0.94);
+  --toolbox-fg: #111318;
+  --toolbox-pod-bg: rgba(17, 20, 28, 0.05);
+  --toolbox-icon-filter: none;
+  --toolbox-border: rgba(17, 20, 28, 0.10);
+  --toolbox-hover-bg: rgba(17, 20, 28, 0.05);
+  --toolbox-selected-bg: rgba(59, 91, 219, 0.09);
 
-  /* Modern Frosted Header Bar */
-  --toolbar-bg: rgba(9, 13, 22, 0.85);
-  --toolbar-text: #f8fafc;
-  --toolbar-border: rgba(255, 255, 255, 0.08);
+  /* Floating Chrome */
+  --toolbar-bg: rgba(255, 255, 255, 0.88);
+  --toolbar-text: #111318;
+  --toolbar-border: rgba(17, 20, 28, 0.10);
   --panel-bg: var(--surface-1);
-  --panel-border: rgba(255, 255, 255, 0.08);
+  --panel-border: rgba(17, 20, 28, 0.11);
+  --capsule-bg-color: rgba(255, 255, 255, 0.92);
+  --capsule-border-color: rgba(17, 20, 28, 0.12);
+  --capsule-divider-glow: rgba(17, 20, 28, 0.14);
+  --toolbar-icon-color: #1F2430;
+  --button-hover-glow: rgba(59, 91, 219, 0.14);
 
-  /* Control Capsule (Pill Bar) */
-  --capsule-bg-color: rgba(15, 23, 42, 0.80);
-  --capsule-border-color: rgba(255, 255, 255, 0.10);
-  --capsule-divider-glow: rgba(255, 255, 255, 0.12);
-  --toolbar-icon-color: #e2e8f0;
-  --button-hover-glow: rgba(59, 130, 246, 0.25);
+  --scrollbar-thumb: #8A8F9C;
+  --scrollbar-track: #E8E7E1;
 
-  /* Alpha Helpers */
-  --primary-a04: rgba(59, 130, 246, 0.04);
-  --primary-a08: rgba(59, 130, 246, 0.08);
-  --primary-a12: rgba(59, 130, 246, 0.12);
-  --primary-a16: rgba(59, 130, 246, 0.16);
-  --primary-a30: rgba(59, 130, 246, 0.30);
-  --accent-a15: rgba(251, 191, 36, 0.15);
+  --primary-a04: rgba(59, 91, 219, 0.04);
+  --primary-a08: rgba(59, 91, 219, 0.08);
+  --primary-a12: rgba(59, 91, 219, 0.12);
+  --primary-a16: rgba(59, 91, 219, 0.16);
+  --primary-a30: rgba(59, 91, 219, 0.30);
+  --accent-a15: rgba(15, 148, 136, 0.14);
+  --icon-slate: #475569;
+  --icon-muted: #64748B;
+  --icon-accent: #3B5BDB;
+  --icon-teal: #0F9488;
+
+  accent-color: var(--primary-500);
+}
+
+/* =========================================================================
+   DARK MODE: Lifted Slate-Night Studio (Clear Hierarchy & Practical Contrast)
+   ========================================================================= */
+[data-theme="dark"] {
+  --primary-500: #7B96FF;
+  --primary-600: #99B0FF;
+  --accent-500: #34D5C4;
+  --accent-600: #24B8A8;
+
+  --bg-0: #171D28;
+  --surface-1: #202838;
+  --surface-2: #293347;
+  --muted-1: #1C2332;
+  --glass-surface: rgba(28, 36, 52, 0.96);
+  --glass-surface-strong: rgba(24, 32, 46, 0.988);
+  --glass-highlight: rgba(255, 255, 255, 0.10);
+  --backdrop-grid-stroke: rgba(203, 213, 225, 0.08);
+
+  --wave-1: #7B96FF;
+  --wave-2: #34D5C4;
+  --wave-3: #A08EF5;
+  --wave-4: #64748B;
+  --wave-orb: #7B96FF;
+
+  --text: #F4F7FB;
+  --muted-text: #B4C0D3;
+  --text-dark: #111318;
+  --text-white: #FFFFFF;
+
+  --success: #34D399;
+  --danger: #FB7185;
+  --info: #38BDF8;
+
+  --border-subtle: rgba(186, 204, 232, 0.16);
+  --border-strong: rgba(186, 204, 232, 0.28);
+  --focus-ring: rgba(153, 176, 255, 0.42);
+  --focus-ring-solid: #99B0FF;
+  --shadow-1: 0 2px 6px rgba(6, 10, 18, 0.34), 0 8px 20px rgba(6, 10, 18, 0.36);
+  --shadow-lg: 0 10px 26px rgba(6, 10, 18, 0.44), 0 24px 52px rgba(6, 10, 18, 0.52);
+  --shadow-float: 0 12px 30px rgba(6, 10, 18, 0.42), 0 20px 44px rgba(6, 10, 18, 0.48), 0 1px 0 rgba(255, 255, 255, 0.09) inset;
+
+  --editor-bg: #18202E;
+  --editor-gutter: rgba(186, 204, 232, 0.14);
+  --editor-cursor: #99B0FF;
+  --editor-selection: rgba(123, 150, 255, 0.28);
+
+  --workspace-bg: var(--bg-0);
+  --text-primary: var(--text);
+  --text-secondary: var(--muted-text);
+
+  --toolbox-bg: rgba(29, 37, 52, 0.90);
+  --flyout-bg: rgba(33, 42, 60, 0.96);
+  --toolbox-fg: #F4F7FB;
+  --toolbox-pod-bg: rgba(186, 204, 232, 0.10);
+  --toolbox-icon-filter: none;
+  --toolbox-border: rgba(186, 204, 232, 0.22);
+  --toolbox-hover-bg: rgba(186, 204, 232, 0.10);
+  --toolbox-selected-bg: rgba(123, 150, 255, 0.20);
+
+  --toolbar-bg: rgba(30, 38, 54, 0.92);
+  --toolbar-text: #F4F7FB;
+  --toolbar-border: rgba(186, 204, 232, 0.20);
+  --panel-bg: var(--surface-1);
+  --panel-border: rgba(186, 204, 232, 0.22);
+  --capsule-bg-color: rgba(35, 44, 62, 0.94);
+  --capsule-border-color: rgba(186, 204, 232, 0.24);
+  --capsule-divider-glow: rgba(186, 204, 232, 0.24);
+  --toolbar-icon-color: #E2E8F0;
+  --button-hover-glow: rgba(153, 176, 255, 0.26);
+
+  --scrollbar-thumb: #6C7B95;
+  --scrollbar-track: #1C2332;
+
+  --primary-a04: rgba(123, 150, 255, 0.06);
+  --primary-a08: rgba(123, 150, 255, 0.10);
+  --primary-a12: rgba(123, 150, 255, 0.14);
+  --primary-a16: rgba(123, 150, 255, 0.18);
+  --primary-a30: rgba(123, 150, 255, 0.34);
+  --accent-a15: rgba(52, 213, 196, 0.18);
+  --icon-slate: #F1F5F9;
+  --icon-muted: #CBD5E1;
+  --icon-accent: #93AEFF;
+  --icon-teal: #34D5C4;
+
+  accent-color: var(--primary-500);
 }
 
 /* Syntax Highlighting Tokens */
-:root, [data-theme="light"] {
-  --syntax-comment: #94a3b8;
-  --syntax-punctuation: #64748b;
-  --syntax-tag: #e11d48;
-  --syntax-number: #d97706;
-  --syntax-string: #059669;
-  --syntax-operator: #2563eb;
-  --syntax-keyword: #7c3aed;
-  --syntax-function: #2563eb;
-  --syntax-variable: #0f172a;
+:root,
+[data-theme="light"] {
+  --syntax-comment: #6B7280;
+  --syntax-punctuation: #4B5563;
+  --syntax-tag: #BE123C;
+  --syntax-number: #B45309;
+  --syntax-string: #0F766E;
+  --syntax-operator: #1D4ED8;
+  --syntax-keyword: #6D28D9;
+  --syntax-function: #3730A3;
+  --syntax-variable: #111318;
 }
 
 [data-theme="dark"] {
-  --syntax-comment: #64748b;
-  --syntax-punctuation: #94a3b8;
-  --syntax-tag: #f43f5e;
-  --syntax-number: #fbbf24;
-  --syntax-string: #34d399;
-  --syntax-operator: #60a5fa;
-  --syntax-keyword: #c084fc;
-  --syntax-function: #38bdf8;
-  --syntax-variable: #f8fafc;
+  --syntax-comment: #717889;
+  --syntax-punctuation: #A1A7B5;
+  --syntax-tag: #FB7185;
+  --syntax-number: #FBBF24;
+  --syntax-string: #34D399;
+  --syntax-operator: #60A5FA;
+  --syntax-keyword: #C084FC;
+  --syntax-function: #93C5FD;
+  --syntax-variable: #F2F3F7;
+}
+
+/* Forced Colors Mode */
+@media (forced-colors: active) {
+  :root {
+    --focus-ring-solid: Highlight;
+    --border-subtle: CanvasText;
+    --border-strong: CanvasText;
+    --scrollbar-thumb: ButtonText;
+    --scrollbar-track: Canvas;
+  }
 }

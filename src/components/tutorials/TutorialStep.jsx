@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FiInfo, FiHelpCircle, FiCheckCircle, FiChevronDown, FiChevronUp } from 'react-icons/fi';
+import {
+  InfoDuotoneIcon,
+  HelpCircleDuotoneIcon,
+  CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+} from '../icons/StudioIcons';
 
 const TutorialStep = ({ stage }) => {
   const [isExplanationVisible, setIsExplanationVisible] = useState(false);
@@ -15,7 +21,7 @@ const TutorialStep = ({ stage }) => {
       {stage.intention && (
         <div className="walkthrough-objective-card">
           <div className="walkthrough-objective-icon">
-            <FiInfo />
+            <InfoDuotoneIcon size={16} />
           </div>
           <div className="walkthrough-objective-text">
             <span className="walkthrough-objective-label">Step Objective</span>
@@ -39,10 +45,10 @@ const TutorialStep = ({ stage }) => {
             aria-expanded={isExplanationVisible}
           >
             <div className="walkthrough-concept-title">
-              <FiHelpCircle className="walkthrough-concept-icon" />
+              <HelpCircleDuotoneIcon size={16} className="walkthrough-concept-icon" />
               <span>Concept Explanation</span>
             </div>
-            {isExplanationVisible ? <FiChevronUp /> : <FiChevronDown />}
+            {isExplanationVisible ? <ChevronUpIcon size={15} /> : <ChevronDownIcon size={15} />}
           </button>
           <AnimatePresence>
             {isExplanationVisible && (
@@ -63,7 +69,7 @@ const TutorialStep = ({ stage }) => {
       {/* Expected Outcome */}
       {stage.expectedOutcome && (
         <div className="walkthrough-outcome-card">
-          <FiCheckCircle className="walkthrough-outcome-icon" />
+          <CheckCircleIcon size={16} className="walkthrough-outcome-icon" />
           <div className="walkthrough-outcome-text">
             <strong>Expected Output:</strong> {stage.expectedOutcome}
           </div>

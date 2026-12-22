@@ -1,53 +1,55 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { safeSetHtml } from '../../utils/sanitizeHtml';
+import { getDifficultyColor, renderLangIcon } from '../../utils/uiHelpers';
 import {
-  FiX,
-  FiSearch,
-  FiClock,
-  FiAward,
-  FiCode,
-  FiPlay,
-  FiGrid,
-  FiList,
-  FiCopy,
-  FiCheck,
-  FiLayers,
-  FiArrowRight,
-} from 'react-icons/fi';
-import { SiPython, SiJavascript } from 'react-icons/si';
-import { FaJava } from 'react-icons/fa6';
+  CloseIcon,
+  SearchIcon,
+  ClockIcon,
+  AwardIcon,
+  CodeIcon,
+  HeroRunPlayIcon,
+  GridIcon,
+  ListIcon,
+  CopyIcon,
+  CheckIcon,
+  TemplatesIcon,
+  ArrowRightIcon,
+  LangBadgeIcon,
+} from '../icons/StudioIcons';
 import {
   PYTHON_TEMPLATES,
   JAVASCRIPT_TEMPLATES,
   JAVA_TEMPLATES,
 } from '../../templates';
-import { highlight, languages } from 'prismjs/components/prism-core';
-import 'prismjs/components/prism-clike';
-import 'prismjs/components/prism-javascript';
-import 'prismjs/components/prism-python';
-import 'prismjs/components/prism-java';
+import { highlightCode, usePrismGrammars } from '../../utils/prismHighlight';
+import { useModalDialog } from '../../utils/useModalDialog';
+import { ensureLanguageModules } from '../../modules/lazyModuleLoader';
 
 // Generate code preview from XML safely in headless mode
 function generatePreviewCode(workspaceXml, language = 'python') {
   try {
     if (!globalThis.Blockly || !workspaceXml) return '// No code preview available';
-    
+
     const headlessWs = new globalThis.Blockly.Workspace();
-    const dom = globalThis.Blockly.utils.xml.textToDom(workspaceXml);
-    globalThis.Blockly.Xml.domToWorkspace(dom, headlessWs);
+    try {
+      const dom = globalThis.Blockly.utils.xml.textToDom(workspaceXml);
+      globalThis.Blockly.Xml.domToWorkspace(dom, headlessWs);
 
-    let code = '';
-    const lang = (language || 'python').toLowerCase();
-    if (lang === 'javascript' && globalThis.JavaScript) {
-      code = globalThis.JavaScript.workspaceToCode(headlessWs);
-    } else if (lang === 'java' && globalThis.Java) {
-      code = globalThis.Java.workspaceToCode(headlessWs);
-    } else if (globalThis.Python) {
-      code = globalThis.Python.workspaceToCode(headlessWs);
+      let code = '';
+      const lang = (language || 'python').toLowerCase();
+      if (lang === 'javascript' && globalThis.JavaScript) {
+        code = globalThis.JavaScript.workspaceToCode(headlessWs);
+      } else if (lang === 'java' && globalThis.Java) {
+        code = globalThis.Java.workspaceToCode(headlessWs);
+      } else if (globalThis.Python) {
+        code = globalThis.Python.workspaceToCode(headlessWs);
+      }
+
+      return code.trim() || `// Pre-built ${language} starter template`;
+    } finally {
+      headlessWs.dispose();
     }
-
-    headlessWs.dispose();
-    return code.trim() || `// Pre-built ${language} starter template`;
   } catch (err) {
     return `// ${language.toUpperCase()} Template Preview\n// Load this project to view all interactive blocks in the workspace.`;
   }
@@ -63,6 +65,38 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
   const [previewCode, setPreviewCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const previewCodeRef = useRef(null);
+  const copyTimerRef = useRef(null);
+  const prismReady = usePrismGrammars();
+  const dialogRef = useModalDialog({
+    isOpen: true,
+    onClose,
+    allowDismiss: true,
+    onCancelIntercept: () => {
+      if (previewTemplate) {
+        setPreviewTemplate(null);
+        setPreviewCode('');
+        return true;
+      }
+      return false;
+    },
+  });
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!previewTemplate || !previewCodeRef.current) return;
+    const lang = previewTemplate.language || 'python';
+    const highlighted = highlightCode(previewCode, lang);
+    safeSetHtml(previewCodeRef.current, highlighted, {
+      elements: ['span'],
+      attributes: ['class'],
+    });
+  }, [previewTemplate, previewCode, prismReady]);
 
   // Combine all templates with language tags
   const allTemplates = useMemo(() => {
@@ -105,10 +139,16 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
     });
   }, [allTemplates, selectedLanguage, searchTerm, selectedDifficulty, selectedTag]);
 
-  // Open Preview Drawer
-  const handleOpenPreview = (template, e) => {
+  // Open Preview Drawer (lazy-loads language blocks/generators if needed)
+  const handleOpenPreview = async (template, e) => {
     e?.stopPropagation();
     setPreviewTemplate(template);
+    setPreviewCode(`// Preparing ${(template.language || 'python').toUpperCase()} preview...`);
+    try {
+      await ensureLanguageModules(template.language || 'python', { proMode: true });
+    } catch {
+      // Fall back safely if preview loader fails
+    }
     const code = generatePreviewCode(template.workspaceXml, template.language);
     setPreviewCode(code);
   };
@@ -122,9 +162,10 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
   // Copy Preview Code
   const handleCopyCode = () => {
     if (!previewCode) return;
-    navigator.clipboard.writeText(previewCode);
+    navigator.clipboard?.writeText(previewCode);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 2000);
   };
 
   // Load Template
@@ -140,89 +181,34 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
     }
   };
 
-  // Keyboard navigation
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if (e.key === 'Escape') {
-        if (previewTemplate) {
-          handleClosePreview();
-        } else {
-          onClose();
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [previewTemplate, onClose]);
-
-  const modalVariants = {
-    hidden: { opacity: 0, scale: 0.97, y: 12 },
-    visible: { opacity: 1, scale: 1, y: 0 },
-    exit: { opacity: 0, scale: 0.97, y: 12 },
-  };
-
-  const getDifficultyColor = (diff) => {
-    switch (diff?.toLowerCase()) {
-      case 'beginner':
-        return { bg: 'rgba(34, 197, 94, 0.12)', border: 'rgba(34, 197, 94, 0.25)', text: '#4ade80' };
-      case 'intermediate':
-        return { bg: 'rgba(234, 179, 8, 0.12)', border: 'rgba(234, 179, 8, 0.25)', text: '#facc15' };
-      case 'advanced':
-        return { bg: 'rgba(239, 68, 68, 0.12)', border: 'rgba(239, 68, 68, 0.25)', text: '#f87171' };
-      default:
-        return { bg: 'rgba(56, 189, 248, 0.12)', border: 'rgba(56, 189, 248, 0.25)', text: '#38bdf8' };
-    }
-  };
-
-  const renderLangIcon = (lang) => {
-    switch (lang?.toLowerCase()) {
-      case 'python':
-        return <SiPython className="lang-vector-icon python" />;
-      case 'javascript':
-        return <SiJavascript className="lang-vector-icon javascript" />;
-      case 'java':
-        return <FaJava className="lang-vector-icon java" />;
-      default:
-        return <FiCode className="lang-vector-icon" />;
-    }
-  };
-
   return (
-    <div
-      className="templates-hub-overlay"
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialogRef}
+      closedby="any"
       aria-labelledby="templates-hub-title"
-      onClick={(e) => {
-        if (e.target === e.currentTarget && onClose) {
-          onClose();
-        }
-      }}
+      className="native-modal-dialog templates-hub-modal"
     >
-      <motion.div
-        className="templates-hub-modal"
-        variants={modalVariants}
-        initial="hidden"
-        animate="visible"
-        exit="exit"
-        transition={{ duration: 0.2, ease: 'easeOut' }}
-      >
-        {/* Header Section */}
-        <div className="templates-hub-header">
-          <div className="hub-title-group">
-            <div className="hub-title-badge">
-              <FiLayers className="hub-title-icon" />
-              <h2 id="templates-hub-title">Project Templates</h2>
-            </div>
-            <p className="hub-subtitle">
-              Pre-configured algorithmic and domain-specific project templates for immediate exploration.
-            </p>
+      {/* Header Section */}
+      <div className="templates-hub-header">
+        <div className="hub-title-group">
+          <div className="hub-title-badge">
+            <TemplatesIcon size={20} className="hub-title-icon" />
+            <h1 id="templates-hub-title">Project Templates</h1>
           </div>
-
-          <button onClick={onClose} className="hub-close-btn" aria-label="Close project templates">
-            <FiX />
-          </button>
+          <p className="hub-subtitle">
+            Starter projects across Python, JavaScript, and Java.
+          </p>
         </div>
+
+        <button
+          type="button"
+          onClick={onClose}
+          className="hub-close-btn"
+          aria-label="Close project templates"
+        >
+          <CloseIcon size={16} />
+        </button>
+      </div>
 
         {/* Navigation & Filter Bar */}
         <div className="hub-nav-bar">
@@ -232,7 +218,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
               className={`hub-lang-tab ${selectedLanguage === 'all' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('all')}
             >
-              <FiLayers className="tab-icon" />
+              <TemplatesIcon size={15} className="tab-icon" />
               <span>All Projects</span>
               <span className="hub-count-pill">{allTemplates.length}</span>
             </button>
@@ -240,7 +226,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
               className={`hub-lang-tab ${selectedLanguage === 'python' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('python')}
             >
-              <SiPython className="tab-icon python" />
+              <LangBadgeIcon language="python" size={15} className="tab-icon python" />
               <span>Python</span>
               <span className="hub-count-pill">{PYTHON_TEMPLATES.length}</span>
             </button>
@@ -248,7 +234,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
               className={`hub-lang-tab ${selectedLanguage === 'javascript' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('javascript')}
             >
-              <SiJavascript className="tab-icon javascript" />
+              <LangBadgeIcon language="javascript" size={15} className="tab-icon javascript" />
               <span>JavaScript</span>
               <span className="hub-count-pill">{JAVASCRIPT_TEMPLATES.length}</span>
             </button>
@@ -256,7 +242,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
               className={`hub-lang-tab ${selectedLanguage === 'java' ? 'active' : ''}`}
               onClick={() => setSelectedLanguage('java')}
             >
-              <FaJava className="tab-icon java" />
+              <LangBadgeIcon language="java" size={15} className="tab-icon java" />
               <span>Java</span>
               <span className="hub-count-pill">{JAVA_TEMPLATES.length}</span>
             </button>
@@ -265,35 +251,43 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
           {/* Search & Layout Controls */}
           <div className="hub-search-controls">
             <div className="hub-search-box">
-              <FiSearch className="hub-search-icon" />
+              <SearchIcon size={15} className="hub-search-icon" />
               <input
                 type="text"
                 placeholder="Search templates or tags..."
+                aria-label="Search templates or tags"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="hub-search-input"
+                autoFocus
               />
               {searchTerm && (
                 <button onClick={() => setSearchTerm('')} className="hub-search-clear">
-                  <FiX />
+                  <CloseIcon size={14} />
                 </button>
               )}
             </div>
 
             <div className="hub-view-toggle">
               <button
+                type="button"
                 className={`hub-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
                 onClick={() => setViewMode('grid')}
                 title="Grid View"
+                aria-label="Grid View"
+                aria-pressed={viewMode === 'grid'}
               >
-                <FiGrid />
+                <GridIcon size={15} />
               </button>
               <button
+                type="button"
                 className={`hub-view-btn ${viewMode === 'list' ? 'active' : ''}`}
                 onClick={() => setViewMode('list')}
                 title="List View"
+                aria-label="List View"
+                aria-pressed={viewMode === 'list'}
               >
-                <FiList />
+                <ListIcon size={15} />
               </button>
             </div>
           </div>
@@ -335,7 +329,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
           {filteredTemplates.length === 0 ? (
             <div className="hub-empty-state">
               <div className="empty-icon-wrap">
-                <FiSearch />
+                <SearchIcon size={24} />
               </div>
               <h3>No projects match your filters</h3>
               <p>Try adjusting your search query, language selection, or difficulty level.</p>
@@ -371,11 +365,11 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                             color: diffStyle.text,
                           }}
                         >
-                          <FiAward style={{ marginRight: '4px' }} />
+                          <AwardIcon size={13} className="badge-inline-icon" />
                           {template.difficulty}
                         </span>
                         <span className="hub-time-badge">
-                          <FiClock style={{ marginRight: '4px' }} />
+                          <ClockIcon size={13} className="badge-inline-icon" />
                           {template.estimatedTime}
                         </span>
                         <span className="hub-lang-tag">
@@ -402,7 +396,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                           onClick={(e) => handleOpenPreview(template, e)}
                           title="Preview generated code"
                         >
-                          <FiCode />
+                          <CodeIcon size={14} />
                           Preview
                         </button>
                         <button
@@ -411,7 +405,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                           disabled={isLoading}
                           title={template.language !== currentLanguage ? `Loads template and switches workspace to ${template.language.toUpperCase()}` : 'Loads template into workspace'}
                         >
-                          <FiPlay />
+                          <HeroRunPlayIcon size={13} />
                           {template.language !== currentLanguage ? `Load (${template.language.toUpperCase()})` : 'Load Template'}
                         </button>
                       </div>
@@ -457,7 +451,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                         className="hub-preview-btn"
                         onClick={(e) => handleOpenPreview(template, e)}
                       >
-                        <FiCode />
+                        <CodeIcon size={14} />
                         Preview
                       </button>
                       <button
@@ -466,7 +460,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                         disabled={isLoading}
                         title={template.language !== currentLanguage ? `Loads template and switches workspace to ${template.language.toUpperCase()}` : 'Loads template into workspace'}
                       >
-                        <FiPlay />
+                        <HeroRunPlayIcon size={13} />
                         {template.language !== currentLanguage ? `Load (${template.language.toUpperCase()})` : 'Load'}
                       </button>
                     </div>
@@ -484,7 +478,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
             <strong>{allTemplates.length}</strong> project templates
           </span>
           <button onClick={onClose} className="hub-footer-close">
-            <FiX />
+            <CloseIcon size={14} />
             Close
           </button>
         </div>
@@ -509,37 +503,29 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                   <p>{previewTemplate.description}</p>
                 </div>
                 <button onClick={handleClosePreview} className="preview-close-btn" aria-label="Close preview">
-                  <FiX />
+                  <CloseIcon size={15} />
                 </button>
               </div>
 
               <div className="preview-code-container">
                 <div className="preview-code-header">
                   <span className="preview-code-tab">
-                    <FiCode /> Generated Source Code
+                    <CodeIcon size={15} /> Generated Source Code
                   </span>
                   <button onClick={handleCopyCode} className="preview-copy-btn">
                     {copied ? (
                       <>
-                        <FiCheck style={{ color: '#4ade80' }} /> Copied
+                        <CheckIcon size={14} /> Copied
                       </>
                     ) : (
                       <>
-                        <FiCopy /> Copy Code
+                        <CopyIcon size={14} /> Copy Code
                       </>
                     )}
                   </button>
                 </div>
                 <pre className="preview-code-block">
-                  <code
-                    dangerouslySetInnerHTML={{
-                      __html: highlight(
-                        previewCode,
-                        languages[previewTemplate.language] || languages.python,
-                        previewTemplate.language
-                      ),
-                    }}
-                  />
+                  <code ref={previewCodeRef} />
                 </pre>
               </div>
 
@@ -552,15 +538,14 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                   className="preview-load-btn"
                   disabled={isLoading}
                 >
-                  <FiPlay />
+                  <HeroRunPlayIcon size={13} />
                   {previewTemplate.language !== currentLanguage ? `Switch to ${previewTemplate.language.toUpperCase()} & Load` : 'Load into Workspace'}
-                  <FiArrowRight />
+                  <ArrowRightIcon size={14} />
                 </button>
               </div>
             </motion.div>
           )}
         </AnimatePresence>
-      </motion.div>
-    </div>
+    </dialog>
   );
 }

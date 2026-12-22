@@ -1,0 +1,102 @@
+/* Floating Studio Canvas Control Pill (flex-hosted inside .workspace-bottom-rail) */
+.canvas-control-pill {
+  position: relative;
+  flex-shrink: 0;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.9));
+  border: 1px solid var(--panel-border, rgba(194, 206, 228, 0.85));
+  box-shadow: var(--shadow-float, 0 12px 28px rgba(17, 20, 28, 0.14));
+  backdrop-filter: blur(16px) saturate(1.24);
+  -webkit-backdrop-filter: blur(16px) saturate(1.24);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.canvas-ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.canvas-ctrl-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--border-strong, rgba(100, 116, 139, 0.25));
+  flex-shrink: 0;
+}
+
+.canvas-ctrl-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text, #161822);
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0 5px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.12s ease, opacity 0.15s ease;
+}
+
+@media (hover: hover) {
+  .canvas-ctrl-btn:not(:disabled):hover {
+    background: var(--surface-2, rgba(59, 91, 219, 0.1));
+    transform: translateY(-1px);
+  }
+}
+
+.canvas-ctrl-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.canvas-zoom-readout {
+  appearance: none;
+  border: none;
+  background: var(--surface-2, #eeede8);
+  color: var(--text, #161822);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.71rem;
+  font-weight: 700;
+  min-height: 24px;
+  min-width: 44px;
+  padding: 0 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  text-align: center;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .canvas-zoom-readout:hover {
+    background: color-mix(in oklab, var(--primary-500, #3B5BDB) 14%, var(--surface-2, #eeede8));
+    color: var(--primary-600, #2F4EC4);
+  }
+}
+
+@media (max-width: 900px) {
+  .canvas-control-pill {
+    padding: 3px 5px;
+    gap: 3px;
+  }
+  .canvas-ctrl-group {
+    gap: 1px;
+  }
+  .canvas-ctrl-btn {
+    min-width: 24px;
+    min-height: 26px;
+    padding: 0 3px;
+  }
+  .canvas-zoom-readout {
+    min-width: 38px;
+    padding: 0 5px;
+    font-size: 0.68rem;
+  }
+}
