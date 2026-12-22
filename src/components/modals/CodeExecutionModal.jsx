@@ -98,7 +98,7 @@ export default function CodeExecutionModal({
 
   if (!isOpen) return null;
 
-  const langLabel = language === 'java' ? 'Java JVM' : language === 'javascript' ? 'JavaScript V8' : 'Python 3';
+  const langLabel = language === 'java' ? 'Java' : language === 'javascript' ? 'JavaScript' : 'Python 3';
 
   return (
     <dialog
@@ -129,11 +129,11 @@ export default function CodeExecutionModal({
             </span>
           ) : error ? (
             <span className="status-pill error" role="status">
-              <AlertIcon size={14} /> Runtime Error
+              <AlertIcon size={14} /> Error
             </span>
           ) : (
             <span className="status-pill success" role="status">
-              <CheckIcon size={14} /> Success
+              <CheckIcon size={14} /> Finished
             </span>
           )}
 

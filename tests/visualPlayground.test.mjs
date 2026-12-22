@@ -735,6 +735,11 @@ test('UI/UX Audit Pass & SVG Brand Logos: vector marks, coin flip, edge spark, e
   assert.match(codePanelJsx, /key="console-empty"/);
   assert.doesNotMatch(codePanelJsx, /Python WASM|Awaiting Stdin|Console Idle/);
 
+  // Light Mode inline console uses dark ink without darkening dark Execution Console modal text
+  const mainCss = readFileSync('src/styles.css', 'utf8');
+  assert.match(mainCss, /\[data-theme="light"\]\s+\.console-inline-wrapper\s+\.execution-output/);
+  assert.match(mainCss, /\[data-theme="light"\]\s+\.code-execution-modal\s+\.execution-output\s*\{[\s\S]*#EEF2F7/);
+
   // Split View header stays on top, Light Mode Console stays light, Hint is inline non-occluding
   const codePanelCss = readFileSync('src/CodePanel.css', 'utf8');
   assert.match(codePanelCss, /\.code-panel-header\s*\{[\s\S]*order:\s*-3/);

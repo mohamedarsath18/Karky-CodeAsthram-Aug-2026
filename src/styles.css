@@ -457,6 +457,9 @@ dialog.native-modal-dialog[open]::backdrop {
 }
 
 .code-execution-modal {
+  --icon-slate: #E2E8F0;
+  --icon-muted: #94A3B8;
+  --icon-accent: #93AEFF;
   background: #131B29;
   color: #EEF2F7;
   border: 1px solid rgba(226, 232, 240, 0.14);
@@ -470,6 +473,9 @@ dialog.native-modal-dialog[open]::backdrop {
 }
 
 [data-theme="light"] .code-execution-modal {
+  --icon-slate: #E2E8F0;
+  --icon-muted: #94A3B8;
+  --icon-accent: #93AEFF;
   background: #182132; /* Warm indigo-slate console contrast without harsh pure black */
   color: #EEF2F7;
   border-color: rgba(19, 32, 51, 0.2);
@@ -706,12 +712,22 @@ dialog.native-modal-dialog[open]::backdrop {
   line-height: 1.65;
 }
 
-[data-theme="light"] .execution-output {
+[data-theme="light"] .console-inline-wrapper .execution-output {
   color: #132033;
 }
 
-[data-theme="light"] .error-body {
+[data-theme="light"] .console-inline-wrapper .error-body {
   color: #991b1b;
+}
+
+.code-execution-modal .execution-output,
+[data-theme="light"] .code-execution-modal .execution-output {
+  color: #EEF2F7;
+}
+
+.code-execution-modal .error-body,
+[data-theme="light"] .code-execution-modal .error-body {
+  color: #FCA5A5;
 }
 
 /* Output Graphic & Plot Containers */
