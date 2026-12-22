@@ -625,16 +625,15 @@ function runOfflinePythonInWorker(transpiledCode, inputs = []) {
           return;
         }
         if (data.status === 'success') {
-          const note = '<div class="output-file-note">Executed locally in offline preview sandbox.</div>';
-          const outBody = escapedLogs.length > 0 ? escapedLogs.join('<br>') : 'Program executed successfully with no output.';
+          const outBody = escapedLogs.length > 0 ? escapedLogs.join('<br>') : 'Program finished with no output.';
           resolve({
             status: 'success',
-            output: `${outBody}${note}`,
+            output: outBody,
             executionTime: data.executionTime,
           });
           return;
         }
-        const plainError = `Python Offline Error: ${data.error || 'Unknown error'}`;
+        const plainError = `Error: ${data.error || 'Unknown error'}`;
         const errHtml = `<span class="console-fatal">${escapeHtml(plainError)}</span>`;
         resolve({
           status: 'error',

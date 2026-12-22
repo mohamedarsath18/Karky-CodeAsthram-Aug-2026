@@ -50,8 +50,8 @@ export function buildCommandPaletteItems({
     { id: 'action-projects', category: 'Action', label: 'Open Project Library & Share', subtitle: 'Manage saved workspaces, classroom packs, or share URL', actionId: 'open-projects', keywords: 'save load share classroom json' },
     { id: 'action-templates', category: 'Action', label: 'Browse Starter Templates', subtitle: 'Load ready-to-explore student templates', actionId: 'open-templates', keywords: 'starter examples' },
     { id: 'action-tutorials', category: 'Action', label: 'Browse Interactive Tutorials', subtitle: 'Launch guided step-by-step coding lessons', actionId: 'open-tutorials', keywords: 'learn guide' },
-    { id: 'lang-python', category: 'Language', label: 'Switch to Python', subtitle: 'Configure toolbox & offline sandbox for Python', language: 'python', keywords: 'py' },
-    { id: 'lang-javascript', category: 'Language', label: 'Switch to JavaScript', subtitle: 'Configure toolbox & sandbox for JavaScript', language: 'javascript', keywords: 'js node' },
+    { id: 'lang-python', category: 'Language', label: 'Switch to Python', subtitle: 'Use Python blocks and runner', language: 'python', keywords: 'py' },
+    { id: 'lang-javascript', category: 'Language', label: 'Switch to JavaScript', subtitle: 'Use JavaScript blocks and runner', language: 'javascript', keywords: 'js node' },
     ...(!isChallengeActive
       ? [{ id: 'lang-java', category: 'Language', label: 'Switch to Java', subtitle: 'Configure toolbox & OOP libraries for Java', language: 'java', keywords: 'jvm class' }]
       : []),

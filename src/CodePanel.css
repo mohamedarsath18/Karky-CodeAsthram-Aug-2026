@@ -95,11 +95,11 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 8px 10px;
   min-width: 0;
   max-width: 100%;
   box-sizing: border-box;
-  padding: 8px 10px;
+  padding: 10px 12px;
   background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid var(--border-subtle);
   position: relative;
@@ -224,10 +224,34 @@
 }
 
 .code-panel-filename {
-  font-size: 0.72rem;
+  font-size: 0.78rem;
+  font-weight: 700;
   font-family: var(--font-mono, monospace);
-  color: var(--muted-text, #94a3b8);
-  line-height: 1;
+  color: var(--text, #eef2f7);
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.code-panel-action-pod {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 3px 5px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  flex-shrink: 1;
+}
+
+@container (max-width: 559px) {
+  .code-panel-action-pod {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
 /* Accessible Code | Console Segmented Tablist */
@@ -401,20 +425,7 @@
   line-height: 1.6;
 }
 
-/* Action Button Pod */
-.code-panel-action-pod {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px;
-  min-width: 0;
-  max-width: 100%;
-  padding: 2px 3px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  flex-shrink: 1;
-}
+/* Action Button Pod rules handled above with container alignment */
 
 [data-theme="light"] .code-panel-action-pod {
   background: #ffffff;

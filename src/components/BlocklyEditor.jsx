@@ -174,14 +174,9 @@ function BlocklyEditor({
     const trashcan = workspace.trashcan;
     const readCornerOptions = () => {
       const containerRect = blocklyDiv.current?.getBoundingClientRect?.();
-      const panelEl = blocklyDiv.current?.parentElement?.querySelector?.('.code-panel:not(.collapsed)');
-      const measuredPanelWidth = panelEl?.offsetWidth || 0;
       return {
         containerWidth: containerRect?.width,
         containerHeight: containerRect?.height,
-        isCodePanelOpen: isCodePanelOpenRef.current,
-        isToolboxCollapsed: isToolboxCollapsedRef.current,
-        codePanelWidth: measuredPanelWidth > 0 ? measuredPanelWidth : undefined,
       };
     };
 
@@ -220,17 +215,6 @@ function BlocklyEditor({
       }
     };
     backpack.init();
-
-    let panelResizeObserver = null;
-    if (typeof ResizeObserver === 'function') {
-      const panelEl = blocklyDiv.current?.parentElement?.querySelector?.('.code-panel');
-      if (panelEl) {
-        panelResizeObserver = new ResizeObserver(() => {
-          workspace.resize?.();
-        });
-        panelResizeObserver.observe(panelEl);
-      }
-    }
 
     // --- Scoped, rAF-batched Toolbox Icon Injection ---
     let iconObserver = null;
@@ -410,7 +394,6 @@ function BlocklyEditor({
       if (iconRafId !== null) cancelAnimationFrame(iconRafId);
       if (parallaxRafId !== null) cancelAnimationFrame(parallaxRafId);
       iconObserver?.disconnect();
-      panelResizeObserver?.disconnect();
       window.removeEventListener("resize", onResize);
       window.removeEventListener('python-pop-theme-change', onThemeChange);
       workspaceSearch?.dispose?.();

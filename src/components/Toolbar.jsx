@@ -298,8 +298,6 @@ export default function Toolbar({
                   e.currentTarget,
                   isChallengeActive
                     ? 'Check Mission Solution (Ctrl+Enter)'
-                    : runtimeCapability?.tier === 'pyodide'
-                    ? 'Run in Browser Python WASM (Ctrl+Enter)'
                     : 'Run Workspace Code (Ctrl+Enter)'
                 )
               }
@@ -309,8 +307,6 @@ export default function Toolbar({
                   e.currentTarget,
                   isChallengeActive
                     ? 'Check Mission Solution (Ctrl+Enter)'
-                    : runtimeCapability?.tier === 'pyodide'
-                    ? 'Run in Browser Python WASM (Ctrl+Enter)'
                     : 'Run Workspace Code (Ctrl+Enter)'
                 )
               }

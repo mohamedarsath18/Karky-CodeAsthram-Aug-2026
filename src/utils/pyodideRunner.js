@@ -15,11 +15,11 @@ const loadedPackagesSet = new Set();
 async function ensurePyodideInstance(onStatus) {
   if (!pyodideSingletonPromise) {
     pyodideSingletonPromise = (async () => {
-      onStatus?.('Loading Python WebAssembly runtime (~12 MB one-time browser cache)...');
+      onStatus?.('Preparing Python libraries...');
       const mod = await import(/* @vite-ignore */ PYODIDE_MODULE_URL);
       const loadPyodide = mod.loadPyodide || mod.default?.loadPyodide;
       if (typeof loadPyodide !== 'function') {
-        throw new Error('Failed to initialize Pyodide WASM loader.');
+        throw new Error('Failed to start Python runner.');
       }
       return await loadPyodide({ indexURL: PYODIDE_INDEX_URL });
     })().catch((err) => {
@@ -106,9 +106,9 @@ export async function executePythonPyodideAsync(code, inputs = [], options = {})
       status: 'error',
       cdnUnavailable: true,
       output: `<span class="console-fatal">${escapeHtml(
-        `Unable to load browser Python WebAssembly runtime (${err?.message || 'offline or CDN blocked'}).`
+        `Could not load Python runner (${err?.message || 'offline or network blocked'}).`
       )}</span>`,
-      error: err?.message || 'Pyodide load failed.',
+      error: err?.message || 'Python load failed.',
     };
   }
 
@@ -117,12 +117,12 @@ export async function executePythonPyodideAsync(code, inputs = [], options = {})
 
   try {
     if (missingBuiltin.length > 0) {
-      onStatus?.(`Loading browser packages: ${missingBuiltin.join(', ')}...`);
+      onStatus?.(`Loading libraries: ${missingBuiltin.join(', ')}...`);
       await pyodide.loadPackage(missingBuiltin);
       missingBuiltin.forEach((p) => loadedPackagesSet.add(p));
     }
     if (missingMicropip.length > 0) {
-      onStatus?.(`Installing pure-Python wheel: ${missingMicropip.join(', ')}...`);
+      onStatus?.(`Loading packages: ${missingMicropip.join(', ')}...`);
       await pyodide.loadPackage('micropip');
       const micropip = pyodide.pyimport('micropip');
       for (const pkg of missingMicropip) {
@@ -135,13 +135,13 @@ export async function executePythonPyodideAsync(code, inputs = [], options = {})
       status: 'error',
       cdnUnavailable: true,
       output: `<span class="console-fatal">${escapeHtml(
-        `Could not load package in browser WASM (${pkgErr?.message || 'network unavailable'}).`
+        `Could not load library (${pkgErr?.message || 'network unavailable'}).`
       )}</span>`,
-      error: pkgErr?.message || 'Package install failed.',
+      error: pkgErr?.message || 'Library load failed.',
     };
   }
 
-  onStatus?.('Running Python WebAssembly...');
+  onStatus?.('Running Python...');
 
   const stdoutLines = [];
   const stderrLines = [];
@@ -183,7 +183,7 @@ except Exception as __ex:
     }
 
     if (errType === 'error') {
-      const combinedErr = [...stderrLines, errMsg || 'Python WASM Error'].filter(Boolean).join('\n');
+      const combinedErr = [...stderrLines, errMsg || 'Python Error'].filter(Boolean).join('\n');
       return {
         status: 'error',
         output: textOutputHtml
@@ -201,23 +201,21 @@ except Exception as __ex:
       )
       .join('');
 
-    const badgeNote =
-      '<div class="output-file-note">Executed locally in your browser via Python WebAssembly (zero server load).</div>';
     const bodyHtml = [
       textOutputHtml,
       plotsHtml,
-      !textOutputHtml && !plotsHtml ? 'Program executed successfully with no output.' : '',
+      !textOutputHtml && !plotsHtml ? 'Program finished with no output.' : '',
     ]
       .filter(Boolean)
       .join('<br>');
 
     return {
       status: 'success',
-      output: `${bodyHtml}${badgeNote}`,
+      output: bodyHtml,
       hasPlots: plotsArr.length > 0,
     };
   } catch (err) {
-    const msg = err?.message || 'Python WebAssembly execution failed.';
+    const msg = err?.message || 'Python execution failed.';
     return {
       status: 'error',
       output: `<span class="console-fatal">${escapeHtml(msg)}</span>`,

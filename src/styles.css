@@ -702,6 +702,16 @@ dialog.native-modal-dialog[open]::backdrop {
   white-space: pre-wrap;
   word-break: break-word;
   color: #e2e8f0;
+  font-size: 0.84rem;
+  line-height: 1.65;
+}
+
+[data-theme="light"] .execution-output {
+  color: #132033;
+}
+
+[data-theme="light"] .error-body {
+  color: #991b1b;
 }
 
 /* Output Graphic & Plot Containers */

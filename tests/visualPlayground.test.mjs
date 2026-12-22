@@ -701,27 +701,39 @@ test('UI/UX Audit Pass & SVG Brand Logos: vector marks, coin flip, edge spark, e
   assert.ok(layout1366.trash.left + layout1366.trash.width <= 1366);
   assert.ok(layout1366.trash.top + layout1366.trash.height <= 768);
 
-  // Open CodePanel shifts Trashcan & Backpack left of the panel and clears the bottom rail
+  // Corner controls keep a calm fixed bottom-right home without chasing CodePanel across blocks
   const layoutPanel1366 = computeCornerControlsLayout(
     {
       viewMetrics: { width: 1142, height: 768 },
       absoluteMetrics: { left: 224, top: 0 },
     },
-    { isCodePanelOpen: true, isToolboxCollapsed: false, codePanelWidth: 488 }
+    { containerWidth: 1366, containerHeight: 768, isCodePanelOpen: true, codePanelWidth: 488 }
   );
-  assert.ok(layoutPanel1366.trash.left + layoutPanel1366.trash.width <= 1366 - 488 - 16);
-  assert.ok(layoutPanel1366.backpack.left >= 252);
-  assert.ok(layoutPanel1366.trash.top + layoutPanel1366.trash.height <= 768 - 76);
+  assert.equal(layoutPanel1366.trash.left, layout1366.trash.left);
+  assert.equal(layoutPanel1366.backpack.left, layout1366.backpack.left);
+  assert.ok(layoutPanel1366.trash.top + layoutPanel1366.trash.height <= 768);
 
-  // Narrow viewport (`768x900`) clears the bottom rail for StudioDock
+  // Narrow viewport (`768x900`) still keeps bottom clearance above the single-row dock
   const layoutNarrow768 = computeCornerControlsLayout(
     {
       viewMetrics: { width: 768, height: 900 },
       absoluteMetrics: { left: 0, top: 0 },
     },
-    { containerWidth: 768, containerHeight: 900, isCodePanelOpen: false }
+    { containerWidth: 768, containerHeight: 900 }
   );
-  assert.ok(layoutNarrow768.trash.top + layoutNarrow768.trash.height <= 900 - 80);
+  assert.ok(layoutNarrow768.trash.top + layoutNarrow768.trash.height <= 900 - 70);
+
+  // Student-facing runtime classifier uses plain language without WASM/Sandbox jargon
+  const pyWasmCheck = analyzeProgramRuntime('import numpy as np\nprint(np.array([1, 2]))', 'python');
+  assert.equal(pyWasmCheck.tier, 'pyodide');
+  assert.doesNotMatch(pyWasmCheck.badgeLabel, /WASM|Sandbox|Worker/i);
+  assert.doesNotMatch(pyWasmCheck.reason, /WASM|WebAssembly|server load/i);
+
+  // CodePanel separates empty state vs output DOM keys and header metadata cleanly
+  const codePanelJsx = readFileSync('src/components/CodePanel.jsx', 'utf8');
+  assert.match(codePanelJsx, /key="console-output"/);
+  assert.match(codePanelJsx, /key="console-empty"/);
+  assert.doesNotMatch(codePanelJsx, /Python WASM|Awaiting Stdin|Console Idle/);
 
   // Split View header stays on top, Light Mode Console stays light, Hint is inline non-occluding
   const codePanelCss = readFileSync('src/CodePanel.css', 'utf8');

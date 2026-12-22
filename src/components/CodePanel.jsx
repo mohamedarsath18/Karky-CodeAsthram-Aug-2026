@@ -257,10 +257,15 @@ const CodePanel = forwardRef(function CodePanel(
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'console' && inlineOutputRef.current && executionOutput) {
+    if (!inlineOutputRef.current) return;
+    if (!executionOutput) {
+      inlineOutputRef.current.textContent = '';
+      return;
+    }
+    if (activeTab === 'console' || isSplitView) {
       safeSetHtml(inlineOutputRef.current, executionOutput);
     }
-  }, [activeTab, executionOutput]);
+  }, [activeTab, isSplitView, executionOutput]);
 
   const langInfo = LANGUAGE_LABELS[currentLanguage] || LANGUAGE_LABELS.python;
 
@@ -445,7 +450,7 @@ const CodePanel = forwardRef(function CodePanel(
           setExecutionOutput('');
           setExecutionError('');
         } else {
-          setExecutionError(wasmRes.error || 'Python WebAssembly execution failed.');
+          setExecutionError(wasmRes.error || 'Python execution failed.');
         }
       } else {
         const offlineRes = await executePythonOfflineAsync(code, []);
@@ -457,7 +462,7 @@ const CodePanel = forwardRef(function CodePanel(
         } else if (offlineRes.status === 'success') {
           setExecutionOutput(offlineRes.output);
         } else {
-          setExecutionError(offlineRes.error || 'Browser Python execution failed.');
+          setExecutionError(offlineRes.error || 'Python execution failed.');
         }
       }
     } finally {
@@ -599,20 +604,13 @@ const CodePanel = forwardRef(function CodePanel(
           onPointerDown={startResize}
           onDoubleClick={resetPanelWidth}
         />
-        {/* Header: File identity + accessible Code | Console tabs + Duotone Actions */}
+        {/* Header: File identity + accessible Code | Stage | Console tabs + clean Action strip */}
         <div className="code-panel-header">
           <div className="code-panel-title-group">
             <LangBadgeIcon language={currentLanguage} size={28} />
-            <div className="code-panel-meta">
-              <span className="code-panel-filename">
-                {activeChallenge ? `${activeChallenge.packId} • L${activeChallenge.levelNumber}` : langInfo.label}
-              </span>
-              {!activeChallenge && code.trim() && (
-                <span className={`runtime-tier-pill tier-${effectiveRuntime.tier}`}>
-                  {effectiveRuntime.badgeLabel}
-                </span>
-              )}
-            </div>
+            <span className="code-panel-filename">
+              {activeChallenge ? `${activeChallenge.packId} · L${activeChallenge.levelNumber}` : langInfo.label}
+            </span>
           </div>
 
           <div
@@ -686,11 +684,7 @@ const CodePanel = forwardRef(function CodePanel(
                 type="button"
                 className="action-btn run"
                 onClick={handleRunCode}
-                title={
-                  isPyodideTier
-                    ? 'Run in Browser Python WASM'
-                    : `Run ${langInfo.name} in Browser Sandbox`
-                }
+                title={`Run ${langInfo.name} Code (Ctrl+Enter)`}
                 aria-label={`Run ${langInfo.name} Code`}
                 disabled={isExecuting}
               >
@@ -918,23 +912,23 @@ const CodePanel = forwardRef(function CodePanel(
                 </span>
               ) : debugSession ? (
                 <span className="status-pill running" role="status">
-                  Debug Step {debugSession.stepIndex + 1}/{debugSession.steps.length}
+                  Step {debugSession.stepIndex + 1}/{debugSession.steps.length}
                 </span>
               ) : executionError ? (
                 <span className="status-pill error" role="status">
-                  Runtime Error
+                  Error
                 </span>
               ) : awaitingPrompt ? (
                 <span className="status-pill running" role="status">
-                  Awaiting Stdin
+                  Waiting for Input
                 </span>
               ) : executionOutput ? (
                 <span className="status-pill success" role="status">
-                  Success
+                  Finished
                 </span>
               ) : (
-                <span className={`runtime-tier-pill tier-${effectiveRuntime.tier}`}>
-                  {effectiveRuntime.badgeLabel}
+                <span className="console-idle-label">
+                  Ready
                 </span>
               )}
               {!isLocalIdeOnly && (
@@ -943,7 +937,7 @@ const CodePanel = forwardRef(function CodePanel(
                   className="console-expand-link"
                   onClick={() => setShowExecutionModal(true)}
                 >
-                  Open Terminal Window
+                  Pop Out
                 </button>
               )}
             </div>
@@ -996,19 +990,19 @@ const CodePanel = forwardRef(function CodePanel(
 
             <div className="console-inline-body">
               {isExecuting ? (
-                <div className="execution-loading">
+                <div key="console-loading" className="execution-loading">
                   <div className="spinner" aria-hidden="true" />
                   <p className="loading-text">
-                    {executionStatusMsg || `Running ${langInfo.name} in browser...`}
+                    {executionStatusMsg || `Running ${langInfo.name}...`}
                   </p>
                 </div>
               ) : (isLocalIdeOnly || cdnFallbackPrompt) && code.trim() ? (
-                <div className="console-local-ide-card" role="region" aria-label="Local IDE required">
+                <div key="console-local-ide" className="console-local-ide-card" role="region" aria-label="Download to run locally">
                   <div className="local-ide-header">
                     <h4 className="local-ide-title">
                       {cdnFallbackPrompt
-                        ? 'Offline / WASM CDN Unavailable — Run in Local IDE'
-                        : 'Download & Run in Local IDE'}
+                        ? 'Offline — Download to Run Locally'
+                        : 'Download & Run in Desktop IDE'}
                     </h4>
                     <span className="runtime-tier-pill tier-local-ide">
                       {effectiveRuntime.engineLabel}
@@ -1063,17 +1057,17 @@ const CodePanel = forwardRef(function CodePanel(
                   </div>
                 </div>
               ) : debugSession && activeDebugStep ? (
-                <div className="execution-output debug-logs-view">
+                <div key="console-debug" className="execution-output debug-logs-view">
                   {activeDebugStep.logs?.length > 0
                     ? activeDebugStep.logs.map((line, i) => <div key={i}>{line}</div>)
                     : <span className="console-idle-label">Stepping line {activeDebugStep.line}: {activeDebugStep.codeLine}</span>}
                 </div>
               ) : executionError ? (
-                <div className="execution-error">
+                <div key="console-error" className="execution-error">
                   <pre className="error-body">{executionError}</pre>
                 </div>
               ) : awaitingPrompt && !isCollapsed && !showExecutionModal ? (
-                <div className="execution-output">
+                <div key="console-stdin" className="execution-output">
                   {executionOutput && <div ref={inlineOutputRef} />}
                   <form className="console-inline-input-form" onSubmit={handleInlineInputSubmit}>
                     <label htmlFor="console-inline-stdin" className="console-stdin-prompt">
@@ -1112,15 +1106,15 @@ const CodePanel = forwardRef(function CodePanel(
                   </form>
                 </div>
               ) : executionOutput ? (
-                <div ref={inlineOutputRef} className="execution-output" />
+                <div key="console-output" ref={inlineOutputRef} className="execution-output" />
               ) : (
-                <div className="code-empty-state">
+                <div key="console-empty" className="code-empty-state">
                   <div className="empty-state-icon">
                     <ConsoleIcon size={24} />
                   </div>
-                  <h4 className="empty-state-title">Console Idle</h4>
+                  <h4 className="empty-state-title">Ready to Run</h4>
                   <p className="empty-state-desc">
-                    Click Run or press Ctrl+Enter to execute in your browser.
+                    Click Run or press Ctrl+Enter to view output.
                   </p>
                 </div>
               )}

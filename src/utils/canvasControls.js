@@ -447,36 +447,18 @@ export function computeCornerControlsLayout(metrics, options = {}) {
     : absTop + viewHeight;
 
   const isNarrow = rightEdge > 0 && rightEdge <= 900;
-  const isCodePanelOpen = Boolean(options.isCodePanelOpen);
-  const panelRightInset = isNarrow ? 12 : 16;
-  const fallbackPanelWidth = isNarrow ? Math.min(440, Math.max(280, rightEdge - 24)) : 488;
-  const openPanelWidth = isCodePanelOpen
-    ? Number(options.codePanelWidth) || fallbackPanelWidth
-    : 0;
-
-  const rightMargin = options.rightMargin ?? (
-    isCodePanelOpen
-      ? openPanelWidth + panelRightInset + 22
-      : isNarrow
-        ? 24
-        : 30
-  );
-  const bottomMargin = options.bottomMargin ?? (
-    isCodePanelOpen || isNarrow ? 84 : 30
-  );
+  const rightMargin = options.rightMargin ?? (isNarrow ? 24 : 28);
+  const bottomMargin = options.bottomMargin ?? (isNarrow ? 76 : 26);
   const gap = options.gap ?? 18;
   const trashWidth = options.trashWidth ?? 82;
   const trashHeight = options.trashHeight ?? 102;
   const backpackWidth = options.backpackWidth ?? 82;
   const backpackHeight = options.backpackHeight ?? 84;
 
-  const minBackpackLeft = options.isToolboxCollapsed === false ? 256 : 16;
-  const minTrashLeft = minBackpackLeft + backpackWidth + gap;
-
-  const trashLeft = Math.max(minTrashLeft, Math.round(rightEdge - rightMargin - trashWidth));
+  const trashLeft = Math.max(24, Math.round(rightEdge - rightMargin - trashWidth));
   const trashTop = Math.max(88, Math.round(bottomEdge - bottomMargin - trashHeight));
 
-  const backpackLeft = Math.max(16, Math.round(trashLeft - gap - backpackWidth));
+  const backpackLeft = Math.max(24, Math.round(trashLeft - gap - backpackWidth));
   const backpackTop = Math.max(88, Math.round(bottomEdge - bottomMargin - backpackHeight));
 
   return {
