@@ -100,10 +100,10 @@ export function createZipBlob(entries = []) {
 function buildIdeReadme(runtimeInfo, sourceFilename) {
   const commands = (runtimeInfo?.ideCommands || []).join('\n');
   const reasons = (runtimeInfo?.reasons || []).map((r) => `- ${r}`).join('\n');
-  return `# CodeAsthram Local IDE Project
+  return `# CodeAsthram Desktop Project
 
-This project uses packages or runtime capabilities outside a browser sandbox:
-${reasons || '- Local desktop toolchain required'}
+This project requires running on your computer:
+${reasons || '- Desktop toolchain required'}
 
 ## Quick Start
 

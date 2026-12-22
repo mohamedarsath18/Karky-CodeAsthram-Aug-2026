@@ -164,19 +164,19 @@ export default function CodeExecutionModal({
         {isLoading ? (
           <div className="execution-loading">
             <div className="spinner" aria-hidden="true" />
-            <p className="loading-text">Executing {langLabel} script in isolated runtime...</p>
+            <p className="loading-text">Running {langLabel}...</p>
           </div>
         ) : error ? (
           <div className="execution-error">
             <div className="error-header">
               <AlertIcon size={16} />
-              <span>Execution Traceback / Error</span>
+              <span>Error Details</span>
             </div>
             <pre className="error-body">{error}</pre>
           </div>
         ) : !output ? (
           <div className="execution-empty">
-            <p>Program executed successfully with no stdout output.</p>
+            <p>Program finished with no output.</p>
           </div>
         ) : (
           <div ref={outputRef} className="execution-output" />

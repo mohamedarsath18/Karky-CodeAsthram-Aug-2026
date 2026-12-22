@@ -1379,10 +1379,10 @@ dialog.blockly-modern-dialog {
 
 @media (prefers-reduced-motion: no-preference) {
   .native-modal-dialog[open] {
-    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.2s allow-discrete, display 0.2s allow-discrete;
+    transition: opacity 0.14s ease, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), overlay 0.14s allow-discrete, display 0.14s allow-discrete;
     @starting-style {
       opacity: 0;
-      transform: translateY(8px) scale(0.98);
+      transform: translateY(6px) scale(0.985);
     }
   }
 }

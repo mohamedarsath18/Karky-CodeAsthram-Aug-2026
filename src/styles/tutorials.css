@@ -641,19 +641,38 @@
 
 /* === Tutorials Hub Modal === */
 .tutorials-hub-modal {
-  background: var(--surface-1, #13202e);
-  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.1));
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 1px 1px rgba(255, 255, 255, 0.06);
-  border-radius: 14px;
-  width: min(980px, calc(100vw - 32px));
-  max-width: 980px;
-  height: min(84dvh, 800px);
-  max-height: 800px;
+  background: #182032;
+  border: 1px solid var(--border-strong, rgba(186, 204, 232, 0.2));
+  box-shadow: var(--shadow-float, 0 24px 60px rgba(0, 0, 0, 0.55));
+  border-radius: 20px;
+  width: min(1020px, calc(100vw - 32px));
+  max-width: 1020px;
+  height: min(86dvh, 780px);
+  max-height: 780px;
+  padding: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: clip;
   position: relative;
   color: var(--text, #f8fafc);
+}
+
+.tpl-tut-goals {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.tpl-tut-goals li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--muted-text, #94a3b8);
+  line-height: 1.4;
 }
 
 [data-theme="light"] .tutorials-hub-modal {

@@ -39,7 +39,7 @@ export default function InputPromptModal({ isOpen, prompt, onSubmit, onCancel, i
           </div>
           <div className="terminal-title-group">
             <ConsoleIcon size={16} className="terminal-icon" />
-            <h1 id="input-prompt-title" className="terminal-title">Interactive Program Input</h1>
+            <h1 id="input-prompt-title" className="terminal-title">Program Input</h1>
           </div>
         </div>
         <button
@@ -57,7 +57,7 @@ export default function InputPromptModal({ isOpen, prompt, onSubmit, onCancel, i
       <div className="code-execution-modal-body input-prompt-body">
         <label htmlFor="terminal-stdin-input" className="input-prompt-label">
           <span className="prompt-indicator" aria-hidden="true">&gt;</span>
-          <span className="prompt-text">{prompt || 'Enter value for standard input:'}</span>
+          <span className="prompt-text">{prompt || 'Enter a value:'}</span>
         </label>
 
         <form onSubmit={handleSubmit} className="input-form">

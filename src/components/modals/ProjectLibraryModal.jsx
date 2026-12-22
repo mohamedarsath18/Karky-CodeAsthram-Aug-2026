@@ -37,7 +37,14 @@ export default function ProjectLibraryModal({
   const [projectName, setProjectName] = useState('');
   const [copiedId, setCopiedId] = useState(null);
   const bundleInputRef = useRef(null);
+  const copyTimerRef = useRef(null);
   const dialogRef = useModalDialog({ isOpen, onClose, allowDismiss: true });
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -88,7 +95,8 @@ export default function ProjectLibraryModal({
     try {
       await navigator.clipboard?.writeText(url);
       setCopiedId(key);
-      setTimeout(() => setCopiedId(null), 2000);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedId(null), 2000);
       onToast?.('Share link copied to clipboard', 'success');
     } catch {
       window.location.hash = hash;

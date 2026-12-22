@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import {
   CloseIcon,
   HeroRunPlayIcon,
   ClockIcon,
-  AwardIcon,
   TutorialsIcon,
   CheckCircleIcon,
-  TemplatesIcon,
   SearchIcon,
   LangBadgeIcon,
 } from '../icons/StudioIcons';
@@ -59,226 +56,195 @@ const TutorialsList = ({ tutorials, onSelectTutorial, onClose, currentLanguage =
       aria-labelledby="tutorials-modal-title"
       className="native-modal-dialog tutorials-hub-modal"
     >
-      {/* Header */}
-      <div className="tutorials-hub-header">
-        <div className="hub-title-group">
-          <div className="hub-title-badge">
-            <TutorialsIcon size={20} className="hub-title-icon" />
-            <h1 id="tutorials-modal-title">Interactive Tutorials</h1>
-          </div>
-          <p className="hub-subtitle">
-            Structured step-by-step interactive lessons covering core programming constructs.
-          </p>
+      {/* Unified Modern Header */}
+      <header className="tpl-header">
+        <div className="tpl-header-brand">
+          <TutorialsIcon size={19} className="hub-title-icon" />
+          <h1 id="tutorials-modal-title">Tutorials</h1>
+          <span className="tpl-header-count">
+            {filteredTutorials.length}
+            {filteredTutorials.length !== allTutorials.length ? ` / ${allTutorials.length}` : ''}
+          </span>
         </div>
+
+        <div className="hub-lang-tabs" role="group" aria-label="Filter by language">
+          <button
+            type="button"
+            className={`hub-lang-tab ${selectedLanguage === 'all' ? 'active' : ''}`}
+            onClick={() => setSelectedLanguage('all')}
+          >
+            <span>All</span>
+            <span className="hub-count-pill">{allTutorials.length}</span>
+          </button>
+          <button
+            type="button"
+            className={`hub-lang-tab ${selectedLanguage === 'python' ? 'active' : ''}`}
+            onClick={() => setSelectedLanguage('python')}
+          >
+            <LangBadgeIcon language="python" size={14} className="tab-icon python" />
+            <span>Python</span>
+          </button>
+          <button
+            type="button"
+            className={`hub-lang-tab ${selectedLanguage === 'javascript' ? 'active' : ''}`}
+            onClick={() => setSelectedLanguage('javascript')}
+          >
+            <LangBadgeIcon language="javascript" size={14} className="tab-icon javascript" />
+            <span>JavaScript</span>
+          </button>
+          <button
+            type="button"
+            className={`hub-lang-tab ${selectedLanguage === 'java' ? 'active' : ''}`}
+            onClick={() => setSelectedLanguage('java')}
+          >
+            <LangBadgeIcon language="java" size={14} className="tab-icon java" />
+            <span>Java</span>
+          </button>
+        </div>
+
         {onClose && (
           <button type="button" onClick={onClose} className="hub-close-btn" aria-label="Close tutorials">
             <CloseIcon size={16} />
           </button>
         )}
+      </header>
+
+      {/* Single Compact Search & Level Strip */}
+      <div className="tpl-filter-strip">
+        <div className="hub-search-box tpl-search-box">
+          <SearchIcon size={15} className="hub-search-icon" />
+          <input
+            type="text"
+            aria-label="Search tutorials"
+            autoFocus
+            placeholder="Search tutorials..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="hub-search-input"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => setSearchTerm('')}
+              className="hub-search-clear"
+              aria-label="Clear search"
+            >
+              <CloseIcon size={14} />
+            </button>
+          )}
+        </div>
+
+        <div className="tpl-segmented-group" role="group" aria-label="Filter by difficulty">
+          {['All', 'Beginner', 'Intermediate'].map((diff) => (
+            <button
+              key={diff}
+              type="button"
+              className={`tpl-seg-btn ${selectedDifficulty === diff ? 'active' : ''}`}
+              onClick={() => setSelectedDifficulty(diff)}
+            >
+              {diff}
+            </button>
+          ))}
+        </div>
       </div>
 
-        {/* Navigation & Tabs */}
-        <div className="hub-nav-bar">
-          <div className="hub-lang-tabs">
-            <button
-              className={`hub-lang-tab ${selectedLanguage === 'all' ? 'active' : ''}`}
-              onClick={() => setSelectedLanguage('all')}
-            >
-              <TemplatesIcon size={15} className="tab-icon" />
-              <span>All Tutorials</span>
-              <span className="hub-count-pill">{allTutorials.length}</span>
-            </button>
-            <button
-              className={`hub-lang-tab ${selectedLanguage === 'python' ? 'active' : ''}`}
-              onClick={() => setSelectedLanguage('python')}
-            >
-              <LangBadgeIcon language="python" size={15} className="tab-icon python" />
-              <span>Python</span>
-              <span className="hub-count-pill">{PYTHON_TUTORIALS.length}</span>
-            </button>
-            <button
-              className={`hub-lang-tab ${selectedLanguage === 'javascript' ? 'active' : ''}`}
-              onClick={() => setSelectedLanguage('javascript')}
-            >
-              <LangBadgeIcon language="javascript" size={15} className="tab-icon javascript" />
-              <span>JavaScript</span>
-              <span className="hub-count-pill">{JAVASCRIPT_TUTORIALS.length}</span>
-            </button>
-            <button
-              className={`hub-lang-tab ${selectedLanguage === 'java' ? 'active' : ''}`}
-              onClick={() => setSelectedLanguage('java')}
-            >
-              <LangBadgeIcon language="java" size={15} className="tab-icon java" />
-              <span>Java</span>
-              <span className="hub-count-pill">{JAVA_TUTORIALS.length}</span>
-            </button>
-          </div>
-
-          <div className="hub-search-controls">
-            <div className="hub-search-box">
-              <SearchIcon size={15} className="hub-search-icon" />
-              <input
-                type="text"
-                aria-label="Search tutorials"
-                autoFocus
-                placeholder="Search tutorials..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="hub-search-input"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={() => setSearchTerm('')}
-                  className="hub-search-clear"
-                  aria-label="Clear search"
-                >
-                  <CloseIcon size={14} />
-                </button>
-              )}
+      {/* Tutorials Grid */}
+      <div className="hub-content-container tutorials-hub-content">
+        {filteredTutorials.length === 0 ? (
+          <div className="hub-empty-state">
+            <div className="empty-icon-wrap">
+              <SearchIcon size={24} />
             </div>
+            <h3>No tutorials match</h3>
+            <p>Try clearing your search or choosing another language.</p>
+            <button
+              type="button"
+              className="hub-reset-filters-btn"
+              onClick={() => {
+                setSearchTerm('');
+                setSelectedDifficulty('All');
+                setSelectedLanguage('all');
+              }}
+            >
+              Reset Filters
+            </button>
           </div>
-        </div>
+        ) : (
+          <div className="tpl-grid tutorials-card-grid">
+            {filteredTutorials.map((tut) => {
+              const diffStyle = getDifficultyColor(tut.difficulty);
+              const prog = progressById[tut.id];
+              const isCompleted = Boolean(prog?.completed);
+              const inProgress = Boolean(!isCompleted && prog && prog.stageIndex > 0);
+              const langName =
+                tut.language === 'javascript' ? 'JavaScript' : tut.language === 'java' ? 'Java' : 'Python';
+              let actionLabel = 'Start';
+              if (isCompleted) actionLabel = 'Replay';
+              else if (inProgress) actionLabel = `Continue (${prog.stageIndex + 1}/${prog.totalStages})`;
+              else if (tut.language !== currentLanguage) actionLabel = `Start (${langName})`;
 
-        {/* Difficulty Filter Chips */}
-        <div className="hub-filter-chips-row">
-          <div className="hub-chip-group">
-            <span className="hub-filter-label">Level:</span>
-            {['All', 'Beginner', 'Intermediate'].map((diff) => (
-              <button
-                key={diff}
-                className={`hub-filter-chip ${selectedDifficulty === diff ? 'active' : ''}`}
-                onClick={() => setSelectedDifficulty(diff)}
-              >
-                {diff}
-              </button>
-            ))}
-          </div>
-        </div>
+              return (
+                <article key={tut.id} className="tpl-card tutorial-mission-card">
+                  <header className="tpl-card-meta">
+                    <span className="tpl-card-lang">
+                      {renderLangIcon(tut.language, TutorialsIcon)}
+                      <span>{langName}</span>
+                      <span aria-hidden="true">·</span>
+                      <span>{tut.stages?.length || 0} steps</span>
+                    </span>
+                    <span className="tpl-card-time">
+                      <ClockIcon size={12} />
+                      {tut.estimatedTime}
+                    </span>
+                  </header>
 
-        {/* Tutorials Grid */}
-        <div className="tutorials-hub-content">
-          {filteredTutorials.length === 0 ? (
-            <div className="hub-empty-state">
-              <div className="empty-icon-wrap">
-                <SearchIcon size={24} />
-              </div>
-              <h3>No tutorials found</h3>
-              <p>Try clearing your search query or switching to another language tab.</p>
-              <button
-                className="hub-reset-filters-btn"
-                onClick={() => {
-                  setSearchTerm('');
-                  setSelectedDifficulty('All');
-                  setSelectedLanguage('all');
-                }}
-              >
-                Reset Filters
-              </button>
-            </div>
-          ) : (
-            <div className="tutorials-card-grid">
-              {filteredTutorials.map((tut) => {
-                const diffStyle = getDifficultyColor(tut.difficulty);
-                const prog = progressById[tut.id];
-                const isCompleted = Boolean(prog?.completed);
-                const inProgress = Boolean(!isCompleted && prog && prog.stageIndex > 0);
-                let actionLabel = 'Start Tutorial';
-                if (isCompleted) actionLabel = 'Replay Tutorial';
-                else if (inProgress) actionLabel = `Continue (Step ${prog.stageIndex + 1})`;
-                else if (tut.language !== currentLanguage) actionLabel = `Start (${tut.language.toUpperCase()})`;
+                  <h3 className="hub-card-title">{tut.title}</h3>
 
-                return (
-                  <motion.div
-                    key={tut.id}
-                    className="tutorial-mission-card"
-                    whileHover={{ y: -3, transition: { duration: 0.15 } }}
-                  >
-                    <div className="tutorial-card-top">
-                      <div className="tutorial-badges-row">
+                  {tut.learningObjectives && tut.learningObjectives.length > 0 ? (
+                    <ul className="tpl-tut-goals">
+                      {tut.learningObjectives.slice(0, 2).map((obj, idx) => (
+                        <li key={idx}>
+                          <CheckCircleIcon size={13} className="goal-check-icon" />
+                          <span>{obj}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="hub-card-desc">Guided interactive blocks lesson.</p>
+                  )}
+
+                  <footer className="tpl-card-footer">
+                    {isCompleted ? (
+                      <span className="tutorial-status-pill done">
+                        <CheckCircleIcon size={12} />
+                        Done
+                      </span>
+                    ) : (
+                      <span className="tpl-level-dot-label" style={{ color: diffStyle.text }}>
                         <span
-                          className="hub-diff-badge"
-                          style={{
-                            backgroundColor: diffStyle.bg,
-                            borderColor: diffStyle.border,
-                            color: diffStyle.text,
-                          }}
-                        >
-                          <AwardIcon size={13} className="badge-inline-icon" />
-                          {tut.difficulty}
-                        </span>
-                        <span className="hub-time-badge">
-                          <ClockIcon size={13} className="badge-inline-icon" />
-                          {tut.estimatedTime}
-                        </span>
-                        <span className="tutorial-stages-pill">
-                          <TemplatesIcon size={13} className="badge-inline-icon" />
-                          {tut.stages?.length || 0} Steps
-                        </span>
-                        {isCompleted && (
-                          <span className="tutorial-status-pill done">
-                            <CheckCircleIcon size={13} />
-                            Done
-                          </span>
-                        )}
-                        {inProgress && (
-                          <span className="tutorial-status-pill active">
-                            {prog.stageIndex + 1}/{prog.totalStages}
-                          </span>
-                        )}
-                        <span className="hub-lang-tag">
-                          {renderLangIcon(tut.language, TutorialsIcon)}
-                          <span>{tut.language}</span>
-                        </span>
-                      </div>
+                          className="tpl-level-dot"
+                          style={{ backgroundColor: diffStyle.text }}
+                          aria-hidden="true"
+                        />
+                        {tut.difficulty}
+                      </span>
+                    )}
 
-                      <h3 className="tutorial-mission-title">{tut.title}</h3>
-
-                      {tut.learningObjectives && tut.learningObjectives.length > 0 && (
-                        <div className="tutorial-goals-preview">
-                          <span className="goals-heading">Learning Objectives:</span>
-                          <ul>
-                            {tut.learningObjectives.slice(0, 2).map((obj, idx) => (
-                              <li key={idx}>
-                                <CheckCircleIcon size={13} className="goal-check-icon" />
-                                <span>{obj}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="tutorial-card-footer">
-                      <button
-                        className="tutorial-start-mission-btn"
-                        onClick={() => onSelectTutorial(tut)}
-                        title={tut.language !== currentLanguage ? `Starts tutorial and switches workspace to ${tut.language.toUpperCase()}` : actionLabel}
-                      >
-                        <HeroRunPlayIcon size={13} />
-                        {actionLabel}
-                      </button>
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="hub-footer">
-          <span className="hub-footer-count">
-            Showing <strong>{filteredTutorials.length}</strong> of{' '}
-            <strong>{allTutorials.length}</strong> interactive tutorials
-          </span>
-          {onClose && (
-            <button onClick={onClose} className="hub-footer-close">
-              <CloseIcon size={14} />
-              Close
-            </button>
-          )}
-        </div>
+                    <button
+                      type="button"
+                      className="tpl-btn-primary"
+                      onClick={() => onSelectTutorial(tut)}
+                    >
+                      <HeroRunPlayIcon size={12} />
+                      <span>{actionLabel}</span>
+                    </button>
+                  </footer>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </dialog>
   );
 };
