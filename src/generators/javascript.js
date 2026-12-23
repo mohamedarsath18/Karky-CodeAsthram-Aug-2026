@@ -14,6 +14,7 @@ import './javascript/collections.js';
 import './javascript/oop.js';
 import './javascript/sorting.js';
 import './javascript/stage.js';
+import './javascript/unified.js';
 
 // Ensure Blockly is available globally
 if (!globalThis.Blockly) {

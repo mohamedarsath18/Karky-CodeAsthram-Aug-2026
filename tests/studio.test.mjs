@@ -545,7 +545,8 @@ test('tutorialValidator extracts target block type, resolves toolbox category, a
   };
   const targetType = extractTargetBlockType(stage);
   assert.equal(targetType, 'text_print');
-  assert.equal(findCategoryForBlockType('text_print', 'python'), 'Text');
+  assert.equal(findCategoryForBlockType('text_print', 'python'), 'Console & I/O');
+  assert.equal(findCategoryForBlockType('text_literal', 'python'), 'Text');
   assert.equal(findCategoryForBlockType('controls_for', 'python'), 'Loops');
 
   const ws = new Blockly.Workspace();

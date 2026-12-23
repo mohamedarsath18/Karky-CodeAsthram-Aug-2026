@@ -12,7 +12,7 @@ defineJsonBlocks([
     message0: 'move forward',
     previousStatement: null,
     nextStatement: null,
-    colour: '#249E8E',
+    style: 'sensor_blocks',
     tooltip: 'Move the rover or sprite one step forward on the Stage.',
   },
   {
@@ -30,7 +30,7 @@ defineJsonBlocks([
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: '#249E8E',
+    style: 'sensor_blocks',
     tooltip: 'Rotate 90 degrees left or right on the Stage.',
   },
   {
@@ -48,14 +48,14 @@ defineJsonBlocks([
       },
     ],
     output: 'Boolean',
-    colour: '#0F9488',
+    style: 'sensor_blocks',
     tooltip: 'True when there is no wall blocking the chosen direction.',
   },
   {
     type: 'stage_at_goal',
     message0: 'reached goal?',
     output: 'Boolean',
-    colour: '#0F9488',
+    style: 'sensor_blocks',
     tooltip: 'True once the rover or pilot reaches the target beacon.',
   },
   {
@@ -73,7 +73,7 @@ defineJsonBlocks([
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: '#3B5BDB',
+    style: 'sensor_blocks',
     tooltip: 'Fly or steer toward a compass heading angle in degrees (0° = East, 90° = North).',
   },
   {
@@ -90,7 +90,7 @@ defineJsonBlocks([
       },
     ],
     output: 'Boolean',
-    colour: '#0F9488',
+    style: 'sensor_blocks',
     tooltip: 'Checks whether the pilot has already picked up the mission beacon.',
   },
   {
@@ -107,7 +107,7 @@ defineJsonBlocks([
       },
     ],
     output: 'Number',
-    colour: '#3B5BDB',
+    style: 'sensor_blocks',
     tooltip: 'Returns the sprite coordinate (0 to 100) along X or Y.',
   },
   {
@@ -141,7 +141,7 @@ defineJsonBlocks([
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: '#DC5878',
+    style: 'stage_blocks',
     tooltip: 'Plays a musical note on the built-in Stage synthesizer.',
   },
   {
@@ -160,7 +160,7 @@ defineJsonBlocks([
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: '#DC5878',
+    style: 'stage_blocks',
     tooltip: 'Waits silently for the chosen beat duration.',
   },
   {
@@ -169,7 +169,7 @@ defineJsonBlocks([
     args0: [{ type: 'input_value', name: 'TEXT' }],
     previousStatement: null,
     nextStatement: null,
-    colour: '#D98C3E',
+    style: 'stage_blocks',
     tooltip: 'Displays a live speech bubble above the Stage sprite.',
   },
   {
@@ -181,7 +181,7 @@ defineJsonBlocks([
     ],
     previousStatement: null,
     nextStatement: null,
-    colour: '#8666E3',
+    style: 'stage_blocks',
     tooltip: 'Sends a live numeric metric to the Stage gauge & simulation dashboard.',
   },
 ]);

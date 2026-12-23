@@ -1,225 +1,177 @@
 /**
- * Zero-server Python 3 WebAssembly runtime powered by lazy-loaded Pyodide.
- * Executes real CPython, stdlib, NumPy, Pandas, Scikit-learn, SQLite, BeautifulSoup,
- * and Matplotlib (rendering charts inline as base64 PNG images) directly inside the browser.
+ * Zero-server Python 3 WebAssembly runtime powered by a dedicated Web Worker
+ * (`pyodideWorker.js`) so execution can be interrupted with a 5s timeout or Stop button.
  */
 
 import { escapeHtml } from './sanitizeHtml.js';
 
-const PYODIDE_INDEX_URL = 'https://cdn.jsdelivr.net/pyodide/v0.27.4/full/';
-const PYODIDE_MODULE_URL = `${PYODIDE_INDEX_URL}pyodide.mjs`;
+const EXECUTION_TIMEOUT_MS = 5000;
+let activeWorker = null;
+let runSeq = 0;
 
-let pyodideSingletonPromise = null;
-const loadedPackagesSet = new Set();
-
-async function ensurePyodideInstance(onStatus) {
-  if (!pyodideSingletonPromise) {
-    pyodideSingletonPromise = (async () => {
-      onStatus?.('Preparing Python libraries...');
-      const mod = await import(/* @vite-ignore */ PYODIDE_MODULE_URL);
-      const loadPyodide = mod.loadPyodide || mod.default?.loadPyodide;
-      if (typeof loadPyodide !== 'function') {
-        throw new Error('Failed to start Python runner.');
-      }
-      return await loadPyodide({ indexURL: PYODIDE_INDEX_URL });
-    })().catch((err) => {
-      pyodideSingletonPromise = null;
-      throw err;
-    });
+function resetActiveWorker() {
+  if (activeWorker) {
+    try {
+      activeWorker.terminate();
+    } catch {
+      // Ignore worker termination cleanup errors
+    }
+    activeWorker = null;
   }
-  return await pyodideSingletonPromise;
 }
 
-const PRELUDE_PY = `
-import builtins as __ca_builtins
-import io as __ca_io
-import sys as __ca_sys
-import base64 as __ca_base64
-
-class __CodeAsthramAwaitInput(Exception):
-    def __init__(self, prompt_text):
-        super().__init__(prompt_text)
-        self.prompt_text = prompt_text
-
-__ca_plots = []
-__ca_input_cursor = 0
-__ca_inputs = list(__ca_js_inputs) if '__ca_js_inputs' in globals() else []
-
-def __ca_input(prompt_text=""):
-    global __ca_input_cursor
-    prompt_str = str(prompt_text or "")
-    if __ca_input_cursor < len(__ca_inputs):
-        val = str(__ca_inputs[__ca_input_cursor])
-        __ca_input_cursor += 1
-        if prompt_str:
-            print(f"{prompt_str}{val}")
-        return val
-    raise __CodeAsthramAwaitInput(prompt_str or "Input required:")
-
-__ca_builtins.input = __ca_input
-
-def __ca_capture_plt_figures():
-    try:
-        import matplotlib
-        matplotlib.use("AGG", force=True)
-        import matplotlib.pyplot as plt
-        fig_nums = plt.get_fignums()
-        for num in list(fig_nums):
-            fig = plt.figure(num)
-            buf = __ca_io.BytesIO()
-            fig.savefig(buf, format="png", dpi=144, bbox_inches="tight")
-            buf.seek(0)
-            __ca_plots.append(__ca_base64.b64encode(buf.read()).decode("ascii"))
-            plt.close(fig)
-    except Exception:
-        pass
-
-try:
-    import matplotlib as __ca_mpl
-    __ca_mpl.use("AGG", force=True)
-    import matplotlib.pyplot as __ca_plt
-    def __ca_patched_show(*args, **kwargs):
-        __ca_capture_plt_figures()
-    __ca_plt.show = __ca_patched_show
-    def __ca_patched_savefig(*args, **kwargs):
-        __ca_capture_plt_figures()
-    __ca_plt.savefig = __ca_patched_savefig
-except Exception:
-    pass
-`;
-
-/**
- * Executes Python code cleanly in-browser via WebAssembly (Pyodide), loading required
- * scientific packages on demand and capturing stdout, stderr, input() pauses, and plots.
- */
 export async function executePythonPyodideAsync(code, inputs = [], options = {}) {
-  const { pyodidePackages = [], micropipPackages = [], onStatus } = options;
+  const { pyodidePackages = [], micropipPackages = [], onStatus, signal } = options;
   if (!code || !String(code).trim()) {
     return { status: 'error', output: 'No Python code to execute.', error: 'No Python code to execute.' };
   }
 
-  let pyodide;
-  try {
-    pyodide = await ensurePyodideInstance(onStatus);
-  } catch (err) {
+  if (signal?.aborted) {
+    return { status: 'stopped', output: 'Execution stopped.', error: '' };
+  }
+
+  if (typeof Worker === 'undefined') {
     return {
       status: 'error',
       cdnUnavailable: true,
-      output: `<span class="console-fatal">${escapeHtml(
-        `Could not load Python runner (${err?.message || 'offline or network blocked'}).`
-      )}</span>`,
-      error: err?.message || 'Python load failed.',
+      output: '<span class="console-fatal">Python WebAssembly worker is unavailable in this environment.</span>',
+      error: 'Worker unavailable',
     };
   }
 
-  const missingBuiltin = pyodidePackages.filter((p) => !loadedPackagesSet.has(p));
-  const missingMicropip = micropipPackages.filter((p) => !loadedPackagesSet.has(p));
+  const runId = ++runSeq;
+  if (!activeWorker) {
+    activeWorker = new Worker(new URL('./pyodideWorker.js', import.meta.url), { type: 'module' });
+  }
+  const worker = activeWorker;
 
-  try {
-    if (missingBuiltin.length > 0) {
-      onStatus?.(`Loading libraries: ${missingBuiltin.join(', ')}...`);
-      await pyodide.loadPackage(missingBuiltin);
-      missingBuiltin.forEach((p) => loadedPackagesSet.add(p));
-    }
-    if (missingMicropip.length > 0) {
-      onStatus?.(`Loading packages: ${missingMicropip.join(', ')}...`);
-      await pyodide.loadPackage('micropip');
-      const micropip = pyodide.pyimport('micropip');
-      for (const pkg of missingMicropip) {
-        await micropip.install(pkg);
-        loadedPackagesSet.add(pkg);
+  return new Promise((resolve) => {
+    let settled = false;
+    let execTimer = null;
+
+    const cleanup = () => {
+      if (execTimer) clearTimeout(execTimer);
+      worker.removeEventListener('message', onMessage);
+      worker.removeEventListener('error', onError);
+      if (signal) signal.removeEventListener('abort', onAbort);
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resetActiveWorker();
+      resolve({ status: 'stopped', output: 'Execution stopped by user.', error: '' });
+    };
+
+    const armTimeout = () => {
+      if (execTimer) clearTimeout(execTimer);
+      execTimer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resetActiveWorker();
+        const msg = `Execution timed out after ${EXECUTION_TIMEOUT_MS / 1000}s (possible infinite loop).`;
+        resolve({
+          status: 'error',
+          output: `<span class="console-fatal">${escapeHtml(msg)}</span>`,
+          error: msg,
+        });
+      }, EXECUTION_TIMEOUT_MS);
+    };
+
+    const onMessage = (e) => {
+      const data = e.data || {};
+      if (data.type === 'status') {
+        onStatus?.(data.message);
+        return;
       }
-    }
-  } catch (pkgErr) {
-    return {
-      status: 'error',
-      cdnUnavailable: true,
-      output: `<span class="console-fatal">${escapeHtml(
-        `Could not load library (${pkgErr?.message || 'network unavailable'}).`
-      )}</span>`,
-      error: pkgErr?.message || 'Library load failed.',
+      if (data.runId !== runId) return;
+
+      if (data.type === 'executing') {
+        onStatus?.(data.message);
+        armTimeout();
+        return;
+      }
+
+      if (data.type !== 'result' || settled) return;
+      settled = true;
+      cleanup();
+
+      if (data.cdnUnavailable) {
+        resolve({
+          status: 'error',
+          cdnUnavailable: true,
+          output: `<span class="console-fatal">${escapeHtml(
+            `Could not load Python runner (${data.error || 'offline or network blocked'}).`
+          )}</span>`,
+          error: data.error || 'Python load failed.',
+        });
+        return;
+      }
+
+      const textOutputHtml = (data.stdoutLines || []).map((line) => escapeHtml(line)).join('<br>');
+
+      if (data.status === 'await_input') {
+        resolve({
+          status: 'await_input',
+          prompt: data.prompt || 'Input required:',
+          output: textOutputHtml,
+        });
+        return;
+      }
+
+      if (data.status === 'error') {
+        const combinedErr = [...(data.stderrLines || []), data.error || 'Python Error'].filter(Boolean).join('\n');
+        resolve({
+          status: 'error',
+          output: textOutputHtml
+            ? `${textOutputHtml}<br><span class="console-fatal">${escapeHtml(combinedErr)}</span>`
+            : `<span class="console-fatal">${escapeHtml(combinedErr)}</span>`,
+          error: combinedErr,
+        });
+        return;
+      }
+
+      const plotsArr = Array.isArray(data.plots) ? data.plots : [];
+      const plotsHtml = plotsArr
+        .map(
+          (b64, idx) =>
+            `<div class="output-file-container"><img src="data:image/png;base64,${b64}" alt="Generated chart ${idx + 1}" class="console-plot-img" /></div>`
+        )
+        .join('');
+
+      const bodyHtml = [
+        textOutputHtml,
+        plotsHtml,
+        !textOutputHtml && !plotsHtml ? 'Program finished with no output.' : '',
+      ]
+        .filter(Boolean)
+        .join('<br>');
+
+      resolve({
+        status: 'success',
+        output: bodyHtml,
+        hasPlots: plotsArr.length > 0,
+      });
     };
-  }
 
-  onStatus?.('Running Python...');
-
-  const stdoutLines = [];
-  const stderrLines = [];
-  pyodide.setStdout({ batched: (msg) => stdoutLines.push(String(msg)) });
-  pyodide.setStderr({ batched: (msg) => stderrLines.push(String(msg)) });
-
-  try {
-    pyodide.globals.set('__ca_js_inputs', Array.isArray(inputs) ? inputs : []);
-    await pyodide.runPythonAsync(PRELUDE_PY);
-
-    const wrappedUserRun = `
-__ca_error_type = None
-__ca_await_prompt = None
-__ca_error_msg = None
-try:
-    exec(${JSON.stringify(String(code))}, {"__name__": "__main__"})
-    __ca_capture_plt_figures()
-except __CodeAsthramAwaitInput as __e:
-    __ca_error_type = "await_input"
-    __ca_await_prompt = __e.prompt_text
-except Exception as __ex:
-    import traceback as __tb
-    __ca_error_type = "error"
-    __ca_error_msg = __tb.format_exc()
-(__ca_error_type, __ca_await_prompt, __ca_error_msg, list(__ca_plots))
-`;
-    const pyResult = await pyodide.runPythonAsync(wrappedUserRun);
-    const [errType, awaitPrompt, errMsg, plotList] = pyResult?.toJs ? pyResult.toJs() : [null, null, null, []];
-    pyResult?.destroy?.();
-
-    const textOutputHtml = stdoutLines.map((line) => escapeHtml(line)).join('<br>');
-
-    if (errType === 'await_input') {
-      return {
-        status: 'await_input',
-        prompt: awaitPrompt || 'Input required:',
-        output: textOutputHtml,
-      };
-    }
-
-    if (errType === 'error') {
-      const combinedErr = [...stderrLines, errMsg || 'Python Error'].filter(Boolean).join('\n');
-      return {
+    const onError = (err) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resetActiveWorker();
+      const msg = err?.message || 'Python worker crashed.';
+      resolve({
         status: 'error',
-        output: textOutputHtml
-          ? `${textOutputHtml}<br><span class="console-fatal">${escapeHtml(combinedErr)}</span>`
-          : `<span class="console-fatal">${escapeHtml(combinedErr)}</span>`,
-        error: combinedErr,
-      };
-    }
-
-    const plotsArr = Array.isArray(plotList) ? plotList : [];
-    const plotsHtml = plotsArr
-      .map(
-        (b64, idx) =>
-          `<div class="output-file-container"><img src="data:image/png;base64,${b64}" alt="Generated chart ${idx + 1}" class="console-plot-img" /></div>`
-      )
-      .join('');
-
-    const bodyHtml = [
-      textOutputHtml,
-      plotsHtml,
-      !textOutputHtml && !plotsHtml ? 'Program finished with no output.' : '',
-    ]
-      .filter(Boolean)
-      .join('<br>');
-
-    return {
-      status: 'success',
-      output: bodyHtml,
-      hasPlots: plotsArr.length > 0,
+        output: `<span class="console-fatal">${escapeHtml(msg)}</span>`,
+        error: msg,
+      });
     };
-  } catch (err) {
-    const msg = err?.message || 'Python execution failed.';
-    return {
-      status: 'error',
-      output: `<span class="console-fatal">${escapeHtml(msg)}</span>`,
-      error: msg,
-    };
-  }
+
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    worker.addEventListener('message', onMessage);
+    worker.addEventListener('error', onError);
+    worker.postMessage({ runId, code, inputs, pyodidePackages, micropipPackages });
+  });
 }

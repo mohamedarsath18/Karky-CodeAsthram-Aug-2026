@@ -1,7 +1,15 @@
 // src/themes/glassHorizonTheme.js
 import * as Blockly from 'blockly';
-import { SUITES, UNIVERSAL_MODULES, PYTHON_MODULES, JAVA_MODULES, JAVASCRIPT_MODULES } from '../toolbox/suites.js';
+import {
+  SUITES,
+  UNIVERSAL_MODULES,
+  PYTHON_MODULES,
+  JAVA_MODULES,
+  JAVASCRIPT_MODULES,
+  STAGE_PLAYGROUND_MODULES,
+} from '../toolbox/suites.js';
 import { getToolboxThemesFromCss, resolveCategoryStudioColor } from './toolboxTheme.js';
+import { STUDIO_STYLE_HEX, resolveCategorySpec } from './categoryPalette.js';
 import { adjustColor } from '../utils/colorUtils.js';
 
 function getVar(name, fallback) {
@@ -57,38 +65,50 @@ export function getGlassHorizonTheme() {
     });
   });
 
-  // Register every module category/block style across Python, Java, JS, and Universal modules
-  const allModules = [...UNIVERSAL_MODULES, ...PYTHON_MODULES, ...JAVA_MODULES, ...JAVASCRIPT_MODULES];
-  allModules.forEach((mod, idx) => {
+  // Register every module category/block style across Python, Java, JS, Stage, and Universal modules
+  const allModules = [
+    ...UNIVERSAL_MODULES,
+    ...STAGE_PLAYGROUND_MODULES,
+    ...PYTHON_MODULES,
+    ...JAVA_MODULES,
+    ...JAVASCRIPT_MODULES,
+  ];
+  allModules.forEach((mod) => {
     if (!mod || !mod.name) return;
     const modSlug = slugify(mod.name);
     const themeKey = mod.themeKey || 'essentials';
-    const modColour = resolveCategoryStudioColor(mod.name, idx);
+    const spec = resolveCategorySpec(mod.name);
+    const modColour = spec.hex || resolveCategoryStudioColor(mod.name);
 
     categoryStyles[`${themeKey}_${modSlug}_category`] = { colour: modColour };
     blockStyles[`${themeKey}_${modSlug}_blocks`] = makeBlockTrio(modColour);
   });
 
-  // Core built-in Blockly category & block styles (used by JS/Python built-in blocks)
-  categoryStyles['variables_category'] = { colour: '#4D7CE8' };
-  categoryStyles['variable_category'] = { colour: '#4D7CE8' };
-  categoryStyles['logic_category'] = { colour: '#249E8E' };
-  categoryStyles['math_category'] = { colour: '#8666E3' };
-  categoryStyles['text_category'] = { colour: '#2CA572' };
-  categoryStyles['loop_category'] = { colour: '#E37A56' };
-  categoryStyles['list_category'] = { colour: '#3690D9' };
-  categoryStyles['procedure_category'] = { colour: '#DC5878' };
+  // Core built-in & unified cohesive block styles aligned 1:1 with toolbox icons
+  categoryStyles['variables_category'] = { colour: STUDIO_STYLE_HEX.variable_blocks };
+  categoryStyles['variable_category'] = { colour: STUDIO_STYLE_HEX.variable_blocks };
+  categoryStyles['logic_category'] = { colour: STUDIO_STYLE_HEX.logic_blocks };
+  categoryStyles['math_category'] = { colour: STUDIO_STYLE_HEX.math_blocks };
+  categoryStyles['text_category'] = { colour: STUDIO_STYLE_HEX.text_blocks };
+  categoryStyles['loop_category'] = { colour: STUDIO_STYLE_HEX.loop_blocks };
+  categoryStyles['list_category'] = { colour: STUDIO_STYLE_HEX.list_blocks };
+  categoryStyles['procedure_category'] = { colour: STUDIO_STYLE_HEX.procedure_blocks };
 
-  blockStyles['variable_blocks'] = makeBlockTrio('#4D7CE8');
-  blockStyles['variable_dynamic_blocks'] = makeBlockTrio('#4D7CE8');
-  blockStyles['variables_blocks'] = makeBlockTrio('#4D7CE8');
-  blockStyles['loop_blocks'] = makeBlockTrio('#E37A56');
-  blockStyles['logic_blocks'] = makeBlockTrio('#249E8E');
-  blockStyles['math_blocks'] = makeBlockTrio('#8666E3');
-  blockStyles['text_blocks'] = makeBlockTrio('#2CA572');
-  blockStyles['list_blocks'] = makeBlockTrio('#3690D9');
-  blockStyles['procedure_blocks'] = makeBlockTrio('#DC5878');
-  blockStyles['colour_blocks'] = makeBlockTrio('#D98C3E');
+  blockStyles['variable_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.variable_blocks);
+  blockStyles['variable_dynamic_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.variable_blocks);
+  blockStyles['variables_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.variable_blocks);
+  blockStyles['loop_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.loop_blocks);
+  blockStyles['logic_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.logic_blocks);
+  blockStyles['math_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.math_blocks);
+  blockStyles['text_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.text_blocks);
+  blockStyles['list_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.list_blocks);
+  blockStyles['procedure_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.procedure_blocks);
+  blockStyles['dict_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.dict_blocks);
+  blockStyles['oop_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.oop_blocks);
+  blockStyles['io_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.io_blocks);
+  blockStyles['stage_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.stage_blocks);
+  blockStyles['sensor_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.sensor_blocks);
+  blockStyles['colour_blocks'] = makeBlockTrio(STUDIO_STYLE_HEX.dict_blocks);
 
   const scrollbarColour = isDark ? 'rgba(226, 232, 240, 0.16)' : 'rgba(19, 32, 51, 0.16)';
 
@@ -111,7 +131,7 @@ export function getGlassHorizonTheme() {
         ? 'Lexend, "Plus Jakarta Sans", sans-serif'
         : '"Plus Jakarta Sans", Inter, sans-serif',
       weight: '600',
-      size: isComfort ? 12.5 : 12,
+      size: isComfort ? 13 : 12.5,
     },
     categoryStyles,
     blockStyles,

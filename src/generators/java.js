@@ -254,9 +254,9 @@ class JavaGenerator extends JavascriptGenerator {
             }
         }
 
-        const mainCode = mainStatements.join('\n').trim();
-        const methodsCode = Array.from(methodMap.values()).map(v => v.code).join('\n\n').trim();
-        const classesCode = cleanClasses.join('\n\n').trim();
+        const mainCode = this.normalizeBraceIndentation(mainStatements.join('\n')).trim();
+        const methodsCode = this.normalizeBraceIndentation(Array.from(methodMap.values()).map(v => v.code).join('\n\n')).trim();
+        const classesCode = this.normalizeBraceIndentation(cleanClasses.join('\n\n')).trim();
 
         let mainClassCode = `public class ${className} {\n`;
 
@@ -324,10 +324,34 @@ class JavaGenerator extends JavascriptGenerator {
     }
 
     /**
-     * Helper: Prefix each line with indentation
+     * Normalizes brace-level indentation across generated Java blocks so else-if chains
+     * and closing braces never drift by extra 4-space offsets.
+     */
+    normalizeBraceIndentation(text) {
+        if (!text) return '';
+        let depth = 0;
+        const out = [];
+        for (const rawLine of String(text).split('\n')) {
+            const trimmed = rawLine.trim();
+            if (!trimmed) continue;
+            const startsWithClose = /^\}/.test(trimmed);
+            const indentDepth = Math.max(0, depth - (startsWithClose ? 1 : 0));
+            out.push('    '.repeat(indentDepth) + trimmed);
+            const opens = (trimmed.match(/\{/g) || []).length;
+            const closes = (trimmed.match(/\}/g) || []).length;
+            depth = Math.max(0, depth + opens - closes);
+        }
+        return out.join('\n');
+    }
+
+    /**
+     * Helper: Prefix each line with indentation (skip empty trailing lines)
      */
     prefixLines(text, prefix) {
-        return text.split('\n').map(line => prefix + line).join('\n');
+        return text
+            .split('\n')
+            .map(line => (line.trim() ? prefix + line : ''))
+            .join('\n');
     }
 
     /**

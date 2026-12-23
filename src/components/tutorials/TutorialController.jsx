@@ -37,6 +37,7 @@ const TutorialController = ({
   const [currentStageIndex, setCurrentStageIndex] = useState(initialStage);
   const [isCompact, setIsCompact] = useState(false);
   const [showCompletion, setShowCompletion] = useState(false);
+  const [stepHintBanner, setStepHintBanner] = useState('');
   const [stageCheck, setStageCheck] = useState({ ready: false, targetBlockType: null, categoryName: null, presentCount: 0 });
   const completionDialogRef = useModalDialog({
     isOpen: showCompletion,
@@ -49,15 +50,30 @@ const TutorialController = ({
   const hasPrevious = currentStageIndex > 0;
   const progressPercent = Math.round(((currentStageIndex + 1) / Math.max(stages.length, 1)) * 100);
 
+  const handleGuideMe = () => {
+    if (!currentStage?.actions || !workspace) return;
+    applyActions(workspace, currentStage.actions);
+    setStepHintBanner('');
+    requestAnimationFrame(() =>
+      frameWorkspaceSafely(workspace, { isToolboxCollapsed, isCodePanelOpen })
+    );
+  };
+
   const handleNext = () => {
+    if (stageCheck.targetBlockType && !stageCheck.ready) {
+      setStepHintBanner(
+        `Try dragging "${stageCheck.categoryName || 'the highlighted'}" block onto your canvas first — or click "Guide Me" below.`
+      );
+      return;
+    }
+    setStepHintBanner('');
     if (hasNext) {
       const nextStageIndex = currentStageIndex + 1;
       const nextStage = stages[nextStageIndex];
-      if (nextStage && workspace) {
+      const hasOnlySetup =
+        nextStage?.actions?.every((a) => a.type === 'clearWorkspace') ?? false;
+      if (hasOnlySetup && workspace) {
         applyActions(workspace, nextStage.actions);
-        requestAnimationFrame(() =>
-          frameWorkspaceSafely(workspace, { isToolboxCollapsed, isCodePanelOpen })
-        );
       }
       setCurrentStageIndex(nextStageIndex);
       saveTutorialProgress(tutorial?.id, {
@@ -105,10 +121,10 @@ const TutorialController = ({
     const saved = getTutorialProgress(tutorial?.id);
     const startIdx = saved && !saved.completed && saved.stageIndex < stages.length ? saved.stageIndex : 0;
     setCurrentStageIndex(startIdx);
-    for (let i = 0; i <= startIdx; i++) {
-      if (stages[i]?.actions) {
-        applyActions(workspace, stages[i].actions);
-      }
+    // Only apply clearWorkspace / initial step 0 setup so learners build blocks themselves
+    if (stages[0]?.actions) {
+      const setupOnly = stages[0].actions.filter((a) => a.type === 'clearWorkspace');
+      if (setupOnly.length > 0) applyActions(workspace, setupOnly);
     }
     requestAnimationFrame(() =>
       frameWorkspaceSafely(workspace, { isToolboxCollapsed, isCodePanelOpen })
@@ -345,6 +361,11 @@ const TutorialController = ({
             {/* Walkthrough Step Body */}
             <div className="walkthrough-body">
               <TutorialStep stage={currentStage} />
+              {stepHintBanner && (
+                <div className="walkthrough-step-nudge" role="status">
+                  {stepHintBanner}
+                </div>
+              )}
             </div>
 
             {/* Controls Footer */}
@@ -352,9 +373,11 @@ const TutorialController = ({
               <TutorialControls
                 onNext={handleNext}
                 onBack={handleBack}
+                onGuideMe={currentStage?.actions?.some((a) => a.type !== 'clearWorkspace') ? handleGuideMe : null}
                 onFinish={handleFinish}
                 hasNext={hasNext}
                 hasPrevious={hasPrevious}
+                stepReady={!stageCheck.targetBlockType || stageCheck.ready}
               />
             </div>
           </motion.div>

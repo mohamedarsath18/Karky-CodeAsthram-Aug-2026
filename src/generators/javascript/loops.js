@@ -8,7 +8,7 @@ javascriptGenerator.forBlock['js_for_loop'] = function(block, generator) {
   const to = generator.valueToCode(block, 'TO', generator.ORDER_RELATIONAL) || '10';
   const step = generator.valueToCode(block, 'STEP', generator.ORDER_ASSIGNMENT) || '1';
   const branch = generator.statementToCode(block, 'DO');
-  return `for (let ${varName} = ${from}; ${varName} < ${to}; ${varName} += ${step}) {\n${branch}}\n`;
+  return `for (let ${varName} = ${from}; ${varName} <= ${to}; ${varName} += ${step}) {\n${branch}}\n`;
 };
 
 javascriptGenerator.forBlock['js_for_of'] = function(block, generator) {

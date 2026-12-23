@@ -41,9 +41,13 @@ export function findCategoryForBlockType(blockType, language = 'python') {
       return mod.name;
     }
   }
-  // Common native/short Blockly block fallbacks cleanly mapped to their modules
-  if (blockType === 'text') return 'Text';
-  if (blockType === 'math_number') return 'Math';
+  // Common native/short Blockly block fallbacks cleanly mapped to their active categories
+  if (blockType === 'text' || blockType === 'text_literal') return 'Text';
+  if (blockType === 'math_number' || blockType === 'math_arithmetic') return 'Math';
+  if (blockType === 'controls_if' || blockType === 'logic_compare') return 'Logic & Conditions';
+  if (blockType === 'essentials_var_set' || blockType === 'essentials_var_get' || blockType === 'essentials_cast') {
+    return language === 'python' ? 'Variables' : 'Types & Casting';
+  }
   return null;
 }
 

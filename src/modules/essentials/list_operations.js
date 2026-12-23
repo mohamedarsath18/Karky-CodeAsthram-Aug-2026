@@ -1,4 +1,12 @@
-import * as Blockly from "blockly\/core";
+import { registerDropdownShapeExtension, resolveBlockly } from "./dropdownShapeHelper.js";
+
+const Blockly = resolveBlockly();
+
+registerDropdownShapeExtension('essentials_list_statements_shape', 'OP', function (op) {
+  const idxInput = this.getInput('INDEX');
+  if (idxInput) idxInput.setVisible(op === 'INSERT');
+});
+
 Blockly.defineBlocksWithJsonArray([
   {
     "type": "essentials_list_statements",
@@ -7,25 +15,15 @@ Blockly.defineBlocksWithJsonArray([
       {
         "type": "input_value",
         "name": "LIST",
-        "check": "Array",
-        "colour": "#4D6A94"
+        "check": "Array"
       },
       {
         "type": "field_dropdown",
         "name": "OP",
         "options": [
-          [
-            "append",
-            "APPEND"
-          ],
-          [
-            "insert",
-            "INSERT"
-          ],
-          [
-            "remove",
-            "REMOVE"
-          ]
+          ["append", "APPEND"],
+          ["insert", "INSERT"],
+          ["remove", "REMOVE"]
         ]
       },
       {
@@ -41,8 +39,9 @@ Blockly.defineBlocksWithJsonArray([
     "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
-    "colour": "#4D6A94",
-    "tooltip": "Append, insert, or remove an item from a list."
+    "style": "list_blocks",
+    "extensions": ["essentials_list_statements_shape"],
+    "tooltip": "Append, insert (at index), or remove an item from a list."
   },
   {
     "type": "essentials_list_expressions",
@@ -51,8 +50,7 @@ Blockly.defineBlocksWithJsonArray([
       {
         "type": "input_value",
         "name": "LIST",
-        "check": "Array",
-        "colour": "#4D6A94"
+        "check": "Array"
       },
       {
         "type": "input_value",
@@ -62,7 +60,7 @@ Blockly.defineBlocksWithJsonArray([
     ],
     "inputsInline": true,
     "output": null,
-    "colour": "#4D6A94",
+    "style": "list_blocks",
     "tooltip": "Pops an item from a list at the specified index."
   }
 ]);

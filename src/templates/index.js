@@ -102,8 +102,10 @@ const JS_GREETING_BOT_XML = `<xml xmlns="https://developers.google.com/blockly/x
                   <block type="js_console_log">
                     <value name="TEXT">
                       <block type="text_concat">
-                        <value name="A"><block type="variables_get"><field name="VAR">greeting</field></block></value>
-                        <value name="B"><block type="variables_get"><field name="VAR">userName</field></block></value>
+                        <mutation items="3"></mutation>
+                        <value name="ADD0"><block type="variables_get"><field name="VAR">greeting</field></block></value>
+                        <value name="ADD1"><block type="text"><field name="TEXT">, </field></block></value>
+                        <value name="ADD2"><block type="variables_get"><field name="VAR">userName</field></block></value>
                       </block>
                     </value>
                   </block>
@@ -516,8 +518,9 @@ const JS_ASYNC_SIMULATOR_XML = `<xml xmlns="https://developers.google.com/blockl
           <block type="js_console_log">
             <value name="TEXT">
               <block type="text_concat">
-                <value name="A"><block type="text"><field name="TEXT">Fetching record: </field></block></value>
-                <value name="B"><block type="variables_get"><field name="VAR">userId</field></block></value>
+                <mutation items="2"></mutation>
+                <value name="ADD0"><block type="text"><field name="TEXT">Fetching record: </field></block></value>
+                <value name="ADD1"><block type="variables_get"><field name="VAR">userId</field></block></value>
               </block>
             </value>
           </block>
@@ -645,8 +648,9 @@ const JS_TASK_SCHEDULER_XML = `<xml xmlns="https://developers.google.com/blockly
           <block type="js_console_log">
             <value name="TEXT">
               <block type="text_concat">
-                <value name="A"><block type="text"><field name="TEXT">Executing Task Attempt: </field></block></value>
-                <value name="B"><block type="variables_get"><field name="VAR">attempt</field></block></value>
+                <mutation items="2"></mutation>
+                <value name="ADD0"><block type="text"><field name="TEXT">Executing Task Attempt: </field></block></value>
+                <value name="ADD1"><block type="variables_get"><field name="VAR">attempt</field></block></value>
               </block>
             </value>
           </block>
@@ -774,6 +778,7 @@ const JAVA_EVEN_ODD_CLASSIFIER_XML = `<xml xmlns="https://developers.google.com/
 
 const JAVA_TEMP_CONVERTER_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="procedures_defreturn" x="30" y="30">
+    <mutation><arg name="celsius"></arg></mutation>
     <field name="NAME">celsiusToFahrenheit</field>
     <value name="RETURN">
       <block type="math_arithmetic">
@@ -789,7 +794,7 @@ const JAVA_TEMP_CONVERTER_XML = `<xml xmlns="https://developers.google.com/block
       </block>
     </value>
   </block>
-  <block type="variables_set" x="30" y="160">
+  <block type="variables_set" x="30" y="180">
     <field name="VAR">celsius</field>
     <value name="VALUE"><block type="math_number"><field name="NUM">25</field></block></value>
     <next>
@@ -797,7 +802,8 @@ const JAVA_TEMP_CONVERTER_XML = `<xml xmlns="https://developers.google.com/block
         <field name="VAR">fahrenheit</field>
         <value name="VALUE">
           <block type="procedures_callreturn">
-            <mutation name="celsiusToFahrenheit"></mutation>
+            <mutation name="celsiusToFahrenheit"><arg name="celsius"></arg></mutation>
+            <value name="ARG0"><block type="variables_get"><field name="VAR">celsius</field></block></value>
           </block>
         </value>
         <next>
@@ -956,8 +962,14 @@ const JAVA_ARRAYLIST_INVENTORY_XML = `<xml xmlns="https://developers.google.com/
         <next>
           <block type="controls_for">
             <field name="VAR">i</field>
-            <value name="FROM"><block type="math_number"><field name="NUM">1</field></block></value>
-            <value name="TO"><block type="lists_length"><value name="VALUE"><block type="variables_get"><field name="VAR">inventory</field></block></value></block></value>
+            <value name="FROM"><block type="math_number"><field name="NUM">0</field></block></value>
+            <value name="TO">
+              <block type="math_arithmetic">
+                <field name="OP">MINUS</field>
+                <value name="A"><block type="lists_length"><value name="VALUE"><block type="variables_get"><field name="VAR">inventory</field></block></value></block></value>
+                <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+              </block>
+            </value>
             <value name="BY"><block type="math_number"><field name="NUM">1</field></block></value>
             <statement name="DO">
               <block type="text_print">
@@ -1187,6 +1199,17 @@ const JAVA_OOP_STUDENT_RECORD_XML = `<xml xmlns="https://developers.google.com/b
         </next>
       </block>
     </statement>
+    <next>
+      <block type="variables_set">
+        <field name="VAR">recordSummary</field>
+        <value name="VALUE"><block type="text"><field name="TEXT">Ada Lovelace — GPA 3.9</field></block></value>
+        <next>
+          <block type="text_print">
+            <value name="TEXT"><block type="variables_get"><field name="VAR">recordSummary</field></block></value>
+          </block>
+        </next>
+      </block>
+    </next>
   </block>
 </xml>`;
 

@@ -8,6 +8,7 @@
 import { escapeHtml } from './sanitizeHtml.js';
 
 const EXECUTION_TIMEOUT_MS = 5000;
+const MAX_OUTPUT_LINES = 500;
 
 function formatLogArg(arg) {
   if (arg === null) return 'null';
@@ -30,10 +31,16 @@ function outputTextWithLogs(logs, errorText) {
   return formattedError;
 }
 
-function runInIsolatedWorker(code, inputs = [], timeoutMs = EXECUTION_TIMEOUT_MS) {
+function runInIsolatedWorker(code, inputs = [], options = {}) {
+  const timeoutMs = options.timeoutMs ?? EXECUTION_TIMEOUT_MS;
+  const signal = options.signal;
+  if (signal?.aborted) {
+    return Promise.resolve({ status: 'stopped', output: 'Execution stopped.', error: '' });
+  }
   return new Promise((resolve) => {
     const workerSource = `
       "use strict";
+      const MAX_LOGS = ${MAX_OUTPUT_LINES};
       function formatArg(arg) {
         if (arg === null) return "null";
         if (arg === undefined) return "undefined";
@@ -47,16 +54,26 @@ function runInIsolatedWorker(code, inputs = [], timeoutMs = EXECUTION_TIMEOUT_MS
         const providedInputs = Array.isArray(event.data?.inputs) ? event.data.inputs : [];
         let inputCursor = 0;
         const logs = [];
+        let truncated = false;
+        const pushLog = (type, text) => {
+          if (logs.length >= MAX_LOGS) {
+            truncated = true;
+            return;
+          }
+          logs.push({ type, text });
+        };
         const safeConsole = {
-          log: (...args) => logs.push({ type: "log", text: args.map(formatArg).join(" ") }),
-          error: (...args) => logs.push({ type: "error", text: args.map(formatArg).join(" ") }),
-          warn: (...args) => logs.push({ type: "warn", text: args.map(formatArg).join(" ") }),
-          info: (...args) => logs.push({ type: "info", text: args.map(formatArg).join(" ") }),
+          log: (...args) => pushLog("log", args.map(formatArg).join(" ")),
+          error: (...args) => pushLog("error", args.map(formatArg).join(" ")),
+          warn: (...args) => pushLog("warn", args.map(formatArg).join(" ")),
+          info: (...args) => pushLog("info", args.map(formatArg).join(" ")),
         };
         const safePrompt = (msg = "Input required:") => {
           if (inputCursor < providedInputs.length) {
             const val = String(providedInputs[inputCursor++] ?? "");
-            logs.push({ type: "info", text: String(msg || "Input:") + " " + val });
+            const p = String(msg || "Input:");
+            const sep = /\\s$/.test(p) ? "" : " ";
+            pushLog("info", p + sep + val);
             return val;
           }
           const err = new Error("__AWAIT_INPUT__");
@@ -64,15 +81,21 @@ function runInIsolatedWorker(code, inputs = [], timeoutMs = EXECUTION_TIMEOUT_MS
           err.prompt = String(msg || "Input required:");
           throw err;
         };
-        const safeAlert = (msg) => logs.push({ type: "alert", text: String(msg ?? "") });
+        const safeAlert = (msg) => pushLog("alert", String(msg ?? ""));
         try {
           const AsyncFunction = Object.getPrototypeOf(async function() {}).constructor;
           const runner = new AsyncFunction("console", "prompt", "alert", '"use strict";\\n' + userCode);
           const start = performance.now();
           await runner(safeConsole, safePrompt, safeAlert);
           const end = performance.now();
+          if (truncated) {
+            logs.push({ type: "warn", text: "[Output paused after " + MAX_LOGS + " lines to keep your browser responsive.]" });
+          }
           self.postMessage({ status: "success", logs, executionTime: (end - start).toFixed(2) });
         } catch (err) {
+          if (truncated) {
+            logs.push({ type: "warn", text: "[Output paused after " + MAX_LOGS + " lines to keep your browser responsive.]" });
+          }
           if (err && err.__awaitInput) {
             self.postMessage({ status: "await_input", logs, prompt: err.prompt || "Input required:" });
             return;
@@ -93,12 +116,22 @@ function runInIsolatedWorker(code, inputs = [], timeoutMs = EXECUTION_TIMEOUT_MS
     let settled = false;
 
     const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
       if (worker) {
         worker.terminate();
         worker = null;
       }
       URL.revokeObjectURL(workerUrl);
     };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve({ status: 'stopped', output: 'Execution stopped by user.', error: '' });
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
     const timer = setTimeout(() => {
       if (settled) return;
@@ -186,7 +219,7 @@ function runInIsolatedWorker(code, inputs = [], timeoutMs = EXECUTION_TIMEOUT_MS
   });
 }
 
-export async function executeJSCode(code, inputs = []) {
+export async function executeJSCode(code, inputs = [], options = {}) {
   if (!code || typeof code !== 'string' || !code.trim()) {
     return {
       status: 'error',
@@ -196,7 +229,7 @@ export async function executeJSCode(code, inputs = []) {
 
   // Prefer isolated Web Worker in browser environments
   if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') {
-    return runInIsolatedWorker(code, inputs);
+    return runInIsolatedWorker(code, inputs, options);
   }
 
   // Direct AsyncFunction fallback for non-browser CLI test scripts

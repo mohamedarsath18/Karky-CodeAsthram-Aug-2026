@@ -302,7 +302,6 @@
   background: rgba(244, 63, 94, 0.14) !important;
 }
 
-/* --- Category Label Text --- */
 .blocklyToolboxCategoryLabel,
 .blocklyTreeLabel {
   font-family: var(--font-sans, 'Plus Jakarta Sans', sans-serif) !important;
@@ -492,8 +491,113 @@ input#toolbox-search-input:focus-visible,
   visibility: visible !important;
 }
 
+/* =====================================================================
+   MODERN LEAN ASTHRAM BLOCKS (thrasos-derived tactile cards & frosted pill inputs)
+   ===================================================================== */
+
+.blocklyDraggable:not(.blocklyDragging) > .blocklyPath {
+  stroke: rgba(15, 23, 42, 0.16);
+  stroke-width: 1.25px;
+  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
+  transition: filter 0.15s ease;
+}
+
+.blocklyDraggable:not(.blocklyDragging):hover > .blocklyPath {
+  filter: drop-shadow(0 5px 10px rgba(15, 23, 42, 0.18));
+}
+
 .blocklySelected > .blocklyPath {
-  stroke-width: 2.2px;
+  stroke: #ffffff !important;
+  stroke-width: 2.2px !important;
+  filter: drop-shadow(0 0 0 2px rgba(77, 124, 232, 0.72)) drop-shadow(0 6px 14px rgba(77, 124, 232, 0.28)) !important;
+}
+
+.blocklyRendererasthram .blocklyFieldRect,
+.blocklyRendererasthram .blocklyEditableText > rect {
+  fill: rgba(255, 255, 255, 0.94) !important;
+  stroke: rgba(15, 23, 42, 0.13) !important;
+  stroke-width: 1px !important;
+  rx: 8px !important;
+  ry: 8px !important;
+}
+
+.blocklyRendererasthram .blocklyEditableField .blocklyText,
+.blocklyRendererasthram .blocklyFieldDropdown .blocklyText,
+.blocklyRendererasthram .blocklyEditableText > text {
+  fill: #0F172A !important;
+  font-weight: 700 !important;
+}
+
+.blocklyRendererasthram .blocklyDropdownText + text {
+  fill: #334155 !important;
+}
+
+[data-theme="dark"] .blocklyDraggable:not(.blocklyDragging) > .blocklyPath {
+  stroke: rgba(255, 255, 255, 0.16);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.42));
+}
+
+[data-theme="dark"] .blocklyRendererasthram .blocklyFieldRect,
+[data-theme="dark"] .blocklyRendererasthram .blocklyEditableText > rect {
+  fill: rgba(248, 250, 252, 0.92) !important;
+  stroke: rgba(15, 23, 42, 0.22) !important;
+}
+
+/* =====================================================================
+   COMPACT CORNER DOCK (Subtle Twin Bay under Bag & Trash SVGs)
+   ===================================================================== */
+
+/* =====================================================================
+   VIEWPORT-LOCKED CORNER DOCK (Fixed Backdrop under Bag & Trash SVGs)
+   ===================================================================== */
+
+.corner-controls-dock {
+  position: absolute;
+  right: 14px;
+  bottom: 12px;
+  width: 148px;
+  height: 86px;
+  border-radius: 18px;
+  background: transparent;
+  border: 1.5px solid var(--border-strong, #CBD5E1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 8px 24px rgba(15, 23, 42, 0.1);
+  pointer-events: none;
+  z-index: 18;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  padding: 0 10px 6px;
+  box-sizing: border-box;
+}
+
+.corner-controls-dock::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: 14px;
+  left: 50%;
+  width: 1px;
+  background: var(--border-subtle, rgba(148, 163, 184, 0.32));
+}
+
+.corner-dock-label {
+  text-align: center;
+  font-family: var(--font-sans, sans-serif);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--text, #1E293B);
+  user-select: none;
+}
+
+@media (max-width: 900px) {
+  .corner-controls-dock {
+    right: 10px;
+    bottom: 112px;
+    width: 144px;
+    height: 84px;
+  }
 }
 
 /* =====================================================================
@@ -505,8 +609,16 @@ input#toolbox-search-input:focus-visible,
 .blocklyZoom,
 .blocklyTrash,
 .blocklyBackpackContainer {
-  filter: brightness(1.65) drop-shadow(0 3px 10px rgba(0, 0, 0, 0.45));
+  opacity: 0.94 !important;
+  filter: contrast(1.25) brightness(0.84) drop-shadow(0 2px 5px rgba(15, 23, 42, 0.22));
   transition: opacity 0.18s ease, filter 0.18s ease;
+}
+
+[data-theme="dark"] .blocklyZoom,
+[data-theme="dark"] .blocklyTrash,
+[data-theme="dark"] .blocklyBackpackContainer {
+  opacity: 0.96 !important;
+  filter: brightness(1.55) drop-shadow(0 3px 8px rgba(0, 0, 0, 0.48));
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -592,7 +704,26 @@ input#toolbox-search-input:focus-visible,
   border-radius: 14px !important;
   border: 1px solid var(--border-strong, #CBD5E1) !important;
   background: #FFFFFF !important;
-  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.22) !important;
+  box-shadow: 0 18px 42px rgba(15, 23, 42, 0.22) !important;
+  padding: 4px !important;
+  animation: blocklyPopoverIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.blocklyDropDownContent {
+  max-height: min(320px, 60dvh) !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain;
+}
+
+@keyframes blocklyPopoverIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 .blocklyDropDownArrow {
@@ -602,17 +733,64 @@ input#toolbox-search-input:focus-visible,
 
 .blocklyMenuItem {
   border-radius: 9px !important;
-  padding: 7px 12px 7px 28px !important;
+  padding: 7px 14px 7px 30px !important;
   font-family: var(--font-sans, sans-serif) !important;
   font-size: 13px !important;
-  font-weight: 500 !important;
+  font-weight: 600 !important;
   color: var(--text, #132033) !important;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.blocklyMenuItemSelected {
+  background: rgba(92, 124, 250, 0.10) !important;
+  color: #364FC7 !important;
 }
 
 .blocklyMenuItemHighlight {
-  background: rgba(59, 91, 219, 0.12) !important;
-  color: var(--primary-600, #3B5BDB) !important;
+  background: rgba(92, 124, 250, 0.16) !important;
+  color: #2B44B8 !important;
+}
+
+[data-theme="dark"] .blocklyMenuItem,
+[data-theme="dark"] .blocklyMenuItem .blocklyMenuItemContent,
+[data-theme="dark"] .blocklyMenuItemCheckbox {
+  color: #F4F7FB !important;
+  filter: none !important;
+}
+
+[data-theme="dark"] .blocklyMenuItemSelected,
+[data-theme="dark"] .blocklyMenuItemSelected .blocklyMenuItemContent {
+  background: rgba(124, 152, 255, 0.24) !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="dark"] .blocklyMenuItemHighlight,
+[data-theme="dark"] .blocklyMenuItemHighlight .blocklyMenuItemContent {
+  background: rgba(124, 152, 255, 0.30) !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="dark"] .blocklyDropDownContent {
+  color-scheme: dark;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
+}
+
+[data-theme="dark"] .blocklyDropDownDiv ::-webkit-scrollbar {
+  width: 6px;
+}
+
+[data-theme="dark"] .blocklyDropDownDiv ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-theme="dark"] .blocklyDropDownDiv ::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.32);
+  border-radius: 999px;
+}
+
+[data-theme="dark"] .blocklyMenuItemSelected .blocklyMenuItemCheckbox {
+  filter: brightness(0) invert(1) !important;
 }
 
 .blocklyMenuItemDisabled {

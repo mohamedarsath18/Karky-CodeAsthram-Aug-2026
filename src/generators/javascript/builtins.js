@@ -41,6 +41,11 @@ javascriptGenerator.forBlock['text_print_fstring'] = function(block, generator) 
 
 javascriptGenerator.forBlock['text_concat'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
+  if (block.getInput('A') || block.getInput('B')) {
+    const a = gen.valueToCode(block, 'A', gen.ORDER_NONE) || '""';
+    const b = gen.valueToCode(block, 'B', gen.ORDER_NONE) || '""';
+    return [`String(${a}) + String(${b})`, gen.ORDER_ADDITION];
+  }
   const elements = [];
   const itemCount = block.itemCount_ !== undefined ? block.itemCount_ : 2;
   for (let i = 0; i < itemCount || block.getInput('ADD' + i); i++) {

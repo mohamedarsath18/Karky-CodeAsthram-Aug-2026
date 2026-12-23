@@ -72,6 +72,7 @@ Blockly.defineBlocksWithJsonArray([
         "check": "Number"
       }
     ],
+    "inputsInline": true,
     "output": "Number",
     "colour": "#4D6A94",
     "tooltip": "Clamps a number between a minimum and maximum value.",

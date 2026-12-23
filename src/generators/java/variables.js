@@ -118,4 +118,11 @@ javaGenerator.forBlock['variables_set'] = function (block, generator) {
     return `var ${varName} = ${value};\n`;
 };
 
+javaGenerator.forBlock['math_change'] = function (block, generator) {
+    const varId = block.getFieldValue('VAR');
+    const varName = generator.getVariableName ? generator.getVariableName(varId) : (block.getField('VAR') ? block.getField('VAR').getText() : varId);
+    const delta = generator.valueToCode(block, 'DELTA', Order.ADDITION) || '1';
+    return `${varName} += ${delta};\n`;
+};
+
 export { javaGenerator };

@@ -1,24 +1,38 @@
 // src/utils/workspaceStorage.js
 
 const AUTOSAVE_KEY = 'codeasthram-autosave-v1';
+const LANG_AUTOSAVE_PREFIX = 'codeasthram-ws-v2-';
+const RECOVERY_SNAPSHOTS_KEY = 'codeasthram-recovery-snapshots-v1';
 const TUTORIAL_PROGRESS_KEY = 'codeasthram-tutorial-progress-v1';
 const MAX_AUTOSAVE_CHARS = 1024 * 1024; // 1 MB guard against storage quota overflow
+const MAX_RECOVERY_SNAPSHOTS = 12;
 
 const VALID_LANGUAGES = new Set(['python', 'javascript', 'java']);
 
 /**
  * Loads the most recently autosaved workspace XML and language from localStorage.
- * Returns null if missing, malformed, or oversized.
+ * If a specific target language is requested, reads that language's isolated workspace first.
  */
-export function loadAutosavedWorkspace() {
+export function loadAutosavedWorkspace(targetLanguage = null) {
   if (typeof window === 'undefined') return null;
   try {
+    if (targetLanguage && VALID_LANGUAGES.has(targetLanguage)) {
+      const scopedRaw = window.localStorage.getItem(`${LANG_AUTOSAVE_PREFIX}${targetLanguage}`);
+      if (scopedRaw && scopedRaw.length <= MAX_AUTOSAVE_CHARS) {
+        const scoped = JSON.parse(scopedRaw);
+        if (scoped && typeof scoped.xml === 'string') {
+          return { language: targetLanguage, xml: scoped.xml };
+        }
+      }
+    }
+
     const raw = window.localStorage.getItem(AUTOSAVE_KEY);
     if (!raw || raw.length > MAX_AUTOSAVE_CHARS) return null;
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return null;
     const language = VALID_LANGUAGES.has(parsed.language) ? parsed.language : 'python';
     const xml = typeof parsed.xml === 'string' ? parsed.xml : '';
+    if (targetLanguage && language !== targetLanguage) return null;
     return { language, xml };
   } catch {
     return null;
@@ -26,17 +40,16 @@ export function loadAutosavedWorkspace() {
 }
 
 /**
- * Saves workspace XML and active language to localStorage safely.
+ * Saves workspace XML and active language to localStorage safely, isolated per language.
  */
 export function saveAutosavedWorkspace(language, xml) {
   if (typeof window === 'undefined') return false;
   if (!VALID_LANGUAGES.has(language) || typeof xml !== 'string') return false;
   if (xml.length > MAX_AUTOSAVE_CHARS) return false;
   try {
-    window.localStorage.setItem(
-      AUTOSAVE_KEY,
-      JSON.stringify({ language, xml, updatedAt: Date.now() })
-    );
+    const payload = JSON.stringify({ language, xml, updatedAt: Date.now() });
+    window.localStorage.setItem(`${LANG_AUTOSAVE_PREFIX}${language}`, payload);
+    window.localStorage.setItem(AUTOSAVE_KEY, payload);
     return true;
   } catch {
     return false;
@@ -44,14 +57,96 @@ export function saveAutosavedWorkspace(language, xml) {
 }
 
 /**
- * Clears any saved workspace session.
+ * Clears saved workspace session for one language, or all languages when omitted.
  */
-export function clearAutosavedWorkspace() {
+export function clearAutosavedWorkspace(targetLanguage = null) {
   if (typeof window === 'undefined') return;
   try {
+    if (targetLanguage && VALID_LANGUAGES.has(targetLanguage)) {
+      window.localStorage.removeItem(`${LANG_AUTOSAVE_PREFIX}${targetLanguage}`);
+      const active = loadAutosavedWorkspace();
+      if (active?.language === targetLanguage) {
+        window.localStorage.removeItem(AUTOSAVE_KEY);
+      }
+      return;
+    }
     window.localStorage.removeItem(AUTOSAVE_KEY);
+    VALID_LANGUAGES.forEach((lang) => window.localStorage.removeItem(`${LANG_AUTOSAVE_PREFIX}${lang}`));
   } catch {
     // Ignore storage errors
+  }
+}
+
+/**
+ * Stores a quick local snapshot before destructive workspace changes (Template, Tutorial, Clear)
+ * so students can recover previous work in 1 click.
+ */
+export function pushRecoverySnapshot(language, label, xml) {
+  if (typeof window === 'undefined' || typeof xml !== 'string' || !xml.includes('<block')) return false;
+  const lang = VALID_LANGUAGES.has(language) ? language : 'python';
+  try {
+    const raw = window.localStorage.getItem(RECOVERY_SNAPSHOTS_KEY);
+    const prev = raw ? JSON.parse(raw) : [];
+    const list = Array.isArray(prev) ? prev : [];
+    list.unshift({
+      id: `snap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      language: lang,
+      label: String(label || 'Previous work').slice(0, 80),
+      xml,
+      savedAt: Date.now(),
+    });
+    window.localStorage.setItem(RECOVERY_SNAPSHOTS_KEY, JSON.stringify(list.slice(0, MAX_RECOVERY_SNAPSHOTS)));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function listRecoverySnapshots() {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = window.localStorage.getItem(RECOVERY_SNAPSHOTS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((s) => s && typeof s.xml === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+export function popLatestRecoverySnapshot(targetLanguage = null) {
+  if (typeof window === 'undefined') return null;
+  try {
+    const list = listRecoverySnapshots();
+    const idx = targetLanguage
+      ? list.findIndex((s) => s.language === targetLanguage)
+      : 0;
+    if (idx < 0 || !list[idx]) return null;
+    const [picked] = list.splice(idx, 1);
+    window.localStorage.setItem(RECOVERY_SNAPSHOTS_KEY, JSON.stringify(list));
+    return picked;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Shared-lab clean slate reset for next student: clears per-language saves, snapshots,
+ * backpack storage, and progress flags while leaving theme preferences intact.
+ */
+export function resetStudentSession() {
+  if (typeof window === 'undefined') return;
+  clearAutosavedWorkspace();
+  try {
+    window.localStorage.removeItem(RECOVERY_SNAPSHOTS_KEY);
+    window.localStorage.removeItem(TUTORIAL_PROGRESS_KEY);
+    window.localStorage.removeItem(CHALLENGE_PROGRESS_KEY);
+    Object.keys(window.localStorage).forEach((k) => {
+      if (k.toLowerCase().includes('backpack')) {
+        window.localStorage.removeItem(k);
+      }
+    });
+  } catch {
+    // Ignore storage cleanup errors
   }
 }
 

@@ -9,8 +9,10 @@
  */
 
 import { escapeHtml } from './sanitizeHtml.js';
+import { validateJavaProgram } from './javaValidator.js';
 
 const EXECUTION_TIMEOUT_MS = 5000;
+const MAX_OUTPUT_LINES = 500;
 
 /**
  * Transpiles generated Java code into executable JavaScript code.
@@ -128,6 +130,19 @@ export function executeJavaCode(code) {
   try {
     if (!code || typeof code !== 'string' || !code.trim()) {
       return { output: 'No code provided for Java execution.', status: 'error' };
+    }
+
+    const validation = validateJavaProgram(code);
+    if (!validation.valid) {
+      const first = validation.errors[0];
+      const errLines = validation.errors.slice(0, 4).map(
+        (e) => `Line ${e.line}: ${e.message}${e.hint ? ` (${e.hint})` : ''}`
+      );
+      return {
+        status: 'error',
+        output: `<span class="console-fatal">${escapeHtml(`Java Compile Check:\n${errLines.join('\n')}`)}</span>`,
+        error: first.message,
+      };
     }
 
     // Standard Mock System I/O Console Object
@@ -328,9 +343,27 @@ export function executeJavaCode(code) {
  * Browser-safe asynchronous Java runner that executes transpiled Java code inside
  * an isolated Web Worker with a strict execution timeout.
  */
-export async function executeJavaCodeAsync(code) {
+export async function executeJavaCodeAsync(code, options = {}) {
   if (!code || typeof code !== 'string' || !code.trim()) {
     return { output: 'No code provided for Java execution.', status: 'error' };
+  }
+
+  const validation = validateJavaProgram(code);
+  if (!validation.valid) {
+    const first = validation.errors[0];
+    const errLines = validation.errors.slice(0, 4).map(
+      (e) => `Line ${e.line}: ${e.message}${e.hint ? ` (${e.hint})` : ''}`
+    );
+    return {
+      status: 'error',
+      output: `<span class="console-fatal">${escapeHtml(`Java Compile Check:\n${errLines.join('\n')}`)}</span>`,
+      error: first.message,
+    };
+  }
+
+  const signal = options?.signal;
+  if (signal?.aborted) {
+    return { status: 'stopped', output: 'Execution stopped.', error: '' };
   }
 
   if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL?.createObjectURL !== 'function') {
@@ -347,24 +380,30 @@ export async function executeJavaCodeAsync(code) {
   return new Promise((resolve) => {
     const workerSource = `
       "use strict";
+      const MAX_LOGS = ${MAX_OUTPUT_LINES};
       self.onmessage = (event) => {
         const jsBody = event.data && typeof event.data.jsCode === "string" ? event.data.jsCode : "";
         const outputLines = [];
+        let truncated = false;
+        const pushOut = (line) => {
+          if (outputLines.length >= MAX_LOGS) { truncated = true; return; }
+          outputLines.push(String(line));
+        };
         const System = {
           out: {
-            println: (...args) => outputLines.push(args.map(a => a === undefined || a === null ? "null" : (typeof a === "object" && a.toString ? a.toString() : String(a))).join(" ")),
+            println: (...args) => pushOut(args.map(a => a === undefined || a === null ? "null" : (typeof a === "object" && a.toString ? a.toString() : String(a))).join(" ")),
             print: (...args) => {
               const str = args.map(a => a === undefined || a === null ? "null" : (typeof a === "object" && a.toString ? a.toString() : String(a))).join(" ");
               if (outputLines.length > 0) outputLines[outputLines.length - 1] += str;
-              else outputLines.push(str);
+              else pushOut(str);
             },
             printf: (fmt, ...args) => {
               let str = String(fmt || "");
               args.forEach(arg => { str = str.replace(/%[sdfnb]/, String(arg)); });
-              outputLines.push(str);
+              pushOut(str);
             }
           },
-          err: { println: (...args) => outputLines.push("[ERROR] " + args.join(" ")) }
+          err: { println: (...args) => pushOut("[ERROR] " + args.join(" ")) }
         };
         class Scanner {
           nextLine() { return "InputLine"; }
@@ -376,13 +415,20 @@ export async function executeJavaCodeAsync(code) {
         class ArrayList extends Array {
           constructor(initialArray) { super(); if (Array.isArray(initialArray)) this.push(...initialArray); }
           add(item, idx) { if (idx !== undefined && typeof item === "number") this.splice(item, 0, idx); else this.push(item); return true; }
-          get(index) { return this[index]; }
-          set(index, item) { this[index] = item; return item; }
+          get(index) {
+            if (index < 0 || index >= this.length) throw new RangeError("Index " + index + " out of bounds for length " + this.length);
+            return this[index];
+          }
+          set(index, item) {
+            if (index < 0 || index >= this.length) throw new RangeError("Index " + index + " out of bounds for length " + this.length);
+            this[index] = item;
+            return item;
+          }
           size() { return this.length; }
           contains(item) { return this.includes(item); }
           indexOf(item) { return super.indexOf(item); }
           remove(itemOrIndex) {
-            if (typeof itemOrIndex === "number" && itemOrIndex < this.length) return this.splice(itemOrIndex, 1)[0];
+            if (typeof itemOrIndex === "number" && itemOrIndex >= 0 && itemOrIndex < this.length) return this.splice(itemOrIndex, 1)[0];
             const idx = this.indexOf(itemOrIndex);
             if (idx !== -1) { this.splice(idx, 1); return true; }
             return false;
@@ -443,6 +489,7 @@ export async function executeJavaCodeAsync(code) {
         try {
           const runner = new Function("System", "Scanner", "ArrayList", "HashMap", "HashSet", "Arrays", "Collectors", "IntStream", "Random", "MapHelper", jsBody);
           runner(System, Scanner, ArrayList, HashMap, HashSet, Arrays, Collectors, IntStream, Random, MapHelper);
+          if (truncated) outputLines.push("[Output paused after " + MAX_LOGS + " lines to keep your browser responsive.]");
           self.postMessage({ status: "success", outputLines });
         } catch (err) {
           self.postMessage({ status: "error", message: err && err.message ? String(err.message) : String(err) });
@@ -456,12 +503,22 @@ export async function executeJavaCodeAsync(code) {
     let settled = false;
 
     const cleanup = () => {
+      if (signal) signal.removeEventListener('abort', onAbort);
       if (worker) {
         worker.terminate();
         worker = null;
       }
       URL.revokeObjectURL(workerUrl);
     };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      cleanup();
+      resolve({ status: 'stopped', output: 'Execution stopped by user.' });
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
     const timer = setTimeout(() => {
       if (settled) return;

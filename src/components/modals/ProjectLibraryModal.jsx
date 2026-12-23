@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useModalDialog } from '../../utils/useModalDialog';
 import {
   listSavedProjects,
+  popLatestRecoverySnapshot,
   saveNamedProject,
   deleteSavedProject,
   duplicateSavedProject,
@@ -156,6 +157,22 @@ export default function ProjectLibraryModal({
       <div className="project-file-io-row">
         <span className="project-section-label">Saved Projects ({projects.length})</span>
         <div className="project-file-io-actions">
+          <button
+            type="button"
+            className="proj-mini-btn"
+            onClick={() => {
+              const snap = popLatestRecoverySnapshot(currentLanguage) || popLatestRecoverySnapshot();
+              if (!snap) {
+                onToast?.('No recent pre-switch recovery snapshot found.', 'info');
+                return;
+              }
+              onClose?.();
+              onLoadProjectData?.({ name: snap.label, language: snap.language, xml: snap.xml });
+            }}
+            title="Restore your most recent canvas before switching templates or clearing"
+          >
+            <span>Restore Previous Work</span>
+          </button>
           <button
             type="button"
             className="proj-mini-btn"

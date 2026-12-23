@@ -444,7 +444,89 @@
 }
 
 /* Responsive Top Island Layout */
-@media (max-width: 1140px) {
+.toolbar-autosave-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+.toolbar-autosave-pill.is-saving {
+  background: rgba(59, 91, 219, 0.12);
+  color: #3B5BDB;
+  border-color: rgba(59, 91, 219, 0.24);
+}
+
+[data-theme="dark"] .toolbar-autosave-pill.is-saved {
+  color: #6EE7B7;
+}
+
+.hero-run-cta.is-stop {
+  background: linear-gradient(135deg, #E11D48, #BE123C);
+  border-color: #BE123C;
+  color: #FFFFFF;
+}
+
+.hero-run-cta.is-stop:hover {
+  background: linear-gradient(135deg, #BE123C, #9F1239);
+}
+
+.stop-square-icon {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: currentColor;
+}
+
+@media (max-width: 1380px) {
+  .toolbar-island {
+    padding: 4px 6px;
+    gap: 3px;
+  }
+  .toolbar-brand-island {
+    padding-inline: 7px;
+  }
+  .toolbar-logo-full {
+    height: 20px;
+  }
+  .toolbar-partner-badge {
+    gap: 5px;
+  }
+  .lang-pill-btn {
+    padding: 0 7px;
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+  .hero-pill-search {
+    display: none;
+  }
+  .hero-pill-btn {
+    padding: 0 7px;
+    font-size: 0.74rem;
+    gap: 4px;
+  }
+  .hero-run-cta {
+    padding: 0 11px;
+    font-size: 0.76rem;
+  }
+  .autosave-text-full {
+    display: none;
+  }
+  .toolbar-autosave-pill {
+    padding: 2px 6px;
+    font-size: 0.68rem;
+  }
+}
+
+@media (max-width: 1180px) {
   .lang-pill-label-full {
     display: none;
   }
@@ -455,11 +537,14 @@
     display: none;
   }
   .hero-pill-btn {
-    padding: 0 9px;
+    padding: 0 8px;
+  }
+  .toolbar-autosave-pill {
+    display: none;
   }
 }
 
-@media (max-width: 920px) {
+@media (max-width: 960px) {
   .toolbar-partner-badge {
     display: none;
   }
@@ -467,43 +552,40 @@
 
 @media (max-width: 860px) {
   .toolbar {
-    inset-inline: 10px;
-    gap: 6px;
-  }
-}
-
-@media (max-width: 720px) {
-  .toolbar {
-    flex-wrap: wrap;
-    justify-content: space-between;
     top: 8px;
     inset-inline: 8px;
-    gap: 6px;
+    gap: 5px;
+    max-width: calc(100vw - 16px);
   }
   .toolbar-island {
-    min-block-size: 40px;
-    padding: 3px 6px;
-    gap: 4px;
+    min-block-size: 38px;
+    padding: 3px 5px;
+    gap: 3px;
   }
   .toolbar-brand-island {
-    padding-inline: 8px;
+    padding-inline: 6px;
   }
   .toolbar-logo-full {
-    height: 22px;
+    height: 20px;
   }
   .lang-pill-btn {
     padding: 0 7px;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     min-block-size: 32px;
+  }
+  .hero-pill-search {
+    display: none;
   }
   .hero-pill-btn {
     padding: 0 7px;
-    min-inline-size: 32px;
+    min-inline-size: 30px;
     min-block-size: 32px;
   }
   .hero-run-cta {
     padding: 0 10px;
     min-block-size: 32px;
     font-size: 0.76rem;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
 }

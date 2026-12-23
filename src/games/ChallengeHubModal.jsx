@@ -193,7 +193,7 @@ export default function ChallengeHubModal({
       <div className="challenge-hub-shell">
         <header className="challenge-hub-header">
           <div className="challenge-hub-title-wrap">
-            <span className="challenge-hub-eyebrow">CodeAsthram Play Lab</span>
+            <span className="challenge-hub-eyebrow">CodeAsthram Play Lab · Python &amp; JavaScript</span>
             <h2 id="challenge-hub-title" className="challenge-hub-title">
               Interactive Logic &amp; Visual Missions
             </h2>

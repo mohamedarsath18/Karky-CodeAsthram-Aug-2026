@@ -14,5 +14,6 @@ import '../generators/java/lists.js';
 import '../generators/java/collections.js';
 import '../generators/java/oop.js';
 import '../generators/java/sorting.js';
+import '../generators/java/unified.js';
 
 export const javaModulesLoaded = true;

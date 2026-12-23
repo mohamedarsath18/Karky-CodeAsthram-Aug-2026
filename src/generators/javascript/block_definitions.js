@@ -1,4 +1,36 @@
-import * as Blockly from 'blockly/core';
+import { resolveBlockly } from '../../modules/essentials/dropdownShapeHelper.js';
+
+const Blockly = resolveBlockly();
+
+function registerJsShapeExtension(extName, fieldName, onUpdate) {
+  if (Blockly.Extensions.isRegistered(extName)) {
+    Blockly.Extensions.unregister(extName);
+  }
+  Blockly.Extensions.register(extName, function () {
+    const field = this.getField(fieldName);
+    const apply = (val) => {
+      onUpdate.call(this, val ?? field?.getValue());
+      if (this.rendered) this.render();
+    };
+    if (field) {
+      field.setValidator((newVal) => {
+        apply(newVal);
+        return newVal;
+      });
+    }
+    apply(field?.getValue());
+  });
+}
+
+registerJsShapeExtension('js_array_push_pop_shape', 'ACTION', function (action) {
+  const valIn = this.getInput('VAL');
+  if (valIn) valIn.setVisible(action === 'push' || action === 'unshift');
+});
+
+registerJsShapeExtension('js_map_set_get_shape', 'ACTION', function (action) {
+  const valIn = this.getInput('VAL');
+  if (valIn) valIn.setVisible(action === 'set');
+});
 
 // Register JavaScript specific blocks
 Blockly.defineBlocksWithJsonArray([
@@ -10,6 +42,7 @@ Blockly.defineBlocksWithJsonArray([
       { "type": "field_input", "name": "VAR", "text": "x" },
       { "type": "input_value", "name": "VALUE" }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
     "style": "variable_blocks",
@@ -22,6 +55,7 @@ Blockly.defineBlocksWithJsonArray([
       { "type": "field_input", "name": "VAR", "text": "PI" },
       { "type": "input_value", "name": "VALUE" }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
     "style": "variable_blocks",
@@ -34,6 +68,7 @@ Blockly.defineBlocksWithJsonArray([
       { "type": "field_input", "name": "VAR", "text": "x" },
       { "type": "input_value", "name": "VALUE" }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
     "style": "variable_blocks",
@@ -45,6 +80,7 @@ Blockly.defineBlocksWithJsonArray([
     "args0": [
       { "type": "input_value", "name": "VALUE" }
     ],
+    "inputsInline": true,
     "output": "String",
     "style": "variable_blocks",
     "tooltip": "Get the type of a value"
@@ -66,6 +102,7 @@ Blockly.defineBlocksWithJsonArray([
         ]
       }
     ],
+    "inputsInline": true,
     "output": null,
     "style": "variable_blocks",
     "tooltip": "Convert a value to a different type"
@@ -91,6 +128,7 @@ Blockly.defineBlocksWithJsonArray([
       },
       { "type": "input_value", "name": "B" }
     ],
+    "inputsInline": true,
     "output": "Number",
     "style": "math_blocks",
     "tooltip": "Perform arithmetic operations"
@@ -114,6 +152,7 @@ Blockly.defineBlocksWithJsonArray([
       },
       { "type": "input_value", "name": "B" }
     ],
+    "inputsInline": true,
     "output": "Boolean",
     "style": "logic_blocks",
     "tooltip": "Strict equality and comparison operators"
@@ -133,6 +172,7 @@ Blockly.defineBlocksWithJsonArray([
       },
       { "type": "input_value", "name": "B" }
     ],
+    "inputsInline": true,
     "output": "Boolean",
     "style": "logic_blocks",
     "tooltip": "Logical operations"
@@ -318,7 +358,7 @@ Blockly.defineBlocksWithJsonArray([
   },
   {
     "type": "js_array_push_pop",
-    "message0": "%1 . %2 ( %3 )",
+    "message0": "%1 . %2",
     "args0": [
       { "type": "input_value", "name": "ARR" },
       {
@@ -330,13 +370,18 @@ Blockly.defineBlocksWithJsonArray([
           ["shift", "shift"],
           ["unshift", "unshift"]
         ]
-      },
+      }
+    ],
+    "message1": "( %1 )",
+    "args1": [
       { "type": "input_value", "name": "VAL" }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
     "style": "list_blocks",
-    "tooltip": "Array push or pop"
+    "extensions": ["js_array_push_pop_shape"],
+    "tooltip": "Push, unshift, pop, or shift an array element"
   },
   {
     "type": "js_array_get_set",
@@ -396,7 +441,7 @@ Blockly.defineBlocksWithJsonArray([
     "message0": "{ %1 }",
     "args0": [{ "type": "field_input", "name": "JSON_STR", "text": "key: 'value'" }],
     "output": "Object",
-    "style": "variable_blocks",
+    "style": "dict_blocks",
     "tooltip": "Create an object literal"
   },
   {
@@ -407,7 +452,7 @@ Blockly.defineBlocksWithJsonArray([
       { "type": "field_input", "name": "PROP", "text": "property" }
     ],
     "output": null,
-    "style": "variable_blocks",
+    "style": "dict_blocks",
     "tooltip": "Get object property"
   },
   {
@@ -415,7 +460,7 @@ Blockly.defineBlocksWithJsonArray([
     "message0": "JSON.stringify ( %1 )",
     "args0": [{ "type": "input_value", "name": "OBJ" }],
     "output": "String",
-    "style": "text_blocks",
+    "style": "dict_blocks",
     "tooltip": "Convert object to JSON string"
   },
   {
@@ -423,7 +468,7 @@ Blockly.defineBlocksWithJsonArray([
     "message0": "JSON.parse ( %1 )",
     "args0": [{ "type": "input_value", "name": "STR" }],
     "output": "Object",
-    "style": "text_blocks",
+    "style": "dict_blocks",
     "tooltip": "Parse JSON string into object"
   },
 
@@ -432,7 +477,7 @@ Blockly.defineBlocksWithJsonArray([
     "type": "js_map_create",
     "message0": "new Map()",
     "output": "Object",
-    "style": "variable_blocks",
+    "style": "dict_blocks",
     "tooltip": "Create a new ES6 Map"
   },
   {
@@ -453,15 +498,17 @@ Blockly.defineBlocksWithJsonArray([
       { "type": "input_value", "name": "KEY" },
       { "type": "input_value", "name": "VAL" }
     ],
+    "inputsInline": true,
     "output": null,
-    "style": "variable_blocks",
+    "style": "dict_blocks",
+    "extensions": ["js_map_set_get_shape"],
     "tooltip": "Map operation"
   },
   {
     "type": "js_set_create",
     "message0": "new Set()",
     "output": "Object",
-    "style": "variable_blocks",
+    "style": "dict_blocks",
     "tooltip": "Create a new ES6 Set"
   },
   {
@@ -480,8 +527,9 @@ Blockly.defineBlocksWithJsonArray([
       },
       { "type": "input_value", "name": "VAL" }
     ],
+    "inputsInline": true,
     "output": null,
-    "style": "variable_blocks",
+    "style": "dict_blocks",
     "tooltip": "Set operation"
   },
 
@@ -494,7 +542,7 @@ Blockly.defineBlocksWithJsonArray([
     "args1": [{ "type": "input_statement", "name": "BODY" }],
     "previousStatement": null,
     "nextStatement": null,
-    "style": "procedure_blocks",
+    "style": "oop_blocks",
     "tooltip": "Define an ES6 Class"
   },
   {
@@ -505,7 +553,7 @@ Blockly.defineBlocksWithJsonArray([
     "args1": [{ "type": "input_statement", "name": "BODY" }],
     "previousStatement": null,
     "nextStatement": null,
-    "style": "procedure_blocks",
+    "style": "oop_blocks",
     "tooltip": "Class constructor method"
   },
   {
@@ -519,7 +567,7 @@ Blockly.defineBlocksWithJsonArray([
     "args1": [{ "type": "input_statement", "name": "BODY" }],
     "previousStatement": null,
     "nextStatement": null,
-    "style": "procedure_blocks",
+    "style": "oop_blocks",
     "tooltip": "Class method"
   },
   {
@@ -529,8 +577,9 @@ Blockly.defineBlocksWithJsonArray([
       { "type": "field_input", "name": "CLASS", "text": "MyClass" },
       { "type": "input_value", "name": "ARGS" }
     ],
+    "inputsInline": true,
     "output": null,
-    "style": "procedure_blocks",
+    "style": "oop_blocks",
     "tooltip": "Instantiate a class object"
   },
   {
@@ -544,7 +593,7 @@ Blockly.defineBlocksWithJsonArray([
     "args1": [{ "type": "input_statement", "name": "BODY" }],
     "previousStatement": null,
     "nextStatement": null,
-    "style": "procedure_blocks",
+    "style": "oop_blocks",
     "tooltip": "Inherit from parent class"
   },
 
@@ -555,7 +604,7 @@ Blockly.defineBlocksWithJsonArray([
     "args0": [{ "type": "input_value", "name": "TEXT" }],
     "previousStatement": null,
     "nextStatement": null,
-    "style": "text_blocks",
+    "style": "io_blocks",
     "tooltip": "Print output to console"
   },
   {
@@ -564,7 +613,7 @@ Blockly.defineBlocksWithJsonArray([
     "args0": [{ "type": "input_value", "name": "TEXT" }],
     "previousStatement": null,
     "nextStatement": null,
-    "style": "text_blocks",
+    "style": "io_blocks",
     "tooltip": "Print error to console"
   },
   {
@@ -572,7 +621,7 @@ Blockly.defineBlocksWithJsonArray([
     "message0": "prompt ( %1 )",
     "args0": [{ "type": "input_value", "name": "TEXT" }],
     "output": "String",
-    "style": "text_blocks",
+    "style": "io_blocks",
     "tooltip": "Prompt user for input"
   },
   {
@@ -581,7 +630,7 @@ Blockly.defineBlocksWithJsonArray([
     "args0": [{ "type": "input_value", "name": "TEXT" }],
     "previousStatement": null,
     "nextStatement": null,
-    "style": "text_blocks",
+    "style": "io_blocks",
     "tooltip": "Display alert popup"
   },
 

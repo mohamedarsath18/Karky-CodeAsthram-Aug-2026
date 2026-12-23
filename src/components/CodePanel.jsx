@@ -1,11 +1,13 @@
 // src/components/CodePanel.jsx
-import React, { Suspense, forwardRef, lazy, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { Suspense, forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import EditorModule from 'react-simple-code-editor';
 
 const Editor = EditorModule?.default || EditorModule;
 import { highlightCode, usePrismGrammars } from '../utils/prismHighlight';
 import { safeSetHtml } from '../utils/sanitizeHtml';
 import { useToolbarRoving } from '../utils/useToolbarRoving';
+import { lazyWithRetry } from '../utils/lazyWithRetry';
+import { getStudentErrorHint } from '../utils/studentErrorHints';
 import {
   CheckIcon,
   CodeIcon,
@@ -36,8 +38,8 @@ import VisualStage from './stage/VisualStage';
 import MemoryBoard from './debugger/MemoryBoard';
 import ChallengeBanner from '../games/ChallengeBanner';
 
-const CodeExecutionModal = lazy(() => import('./modals/CodeExecutionModal'));
-const InputPromptModal = lazy(() => import('./modals/InputPromptModal'));
+const CodeExecutionModal = lazyWithRetry(() => import('./modals/CodeExecutionModal'), 'CodeExecutionModal');
+const InputPromptModal = lazyWithRetry(() => import('./modals/InputPromptModal'), 'InputPromptModal');
 
 const LANGUAGE_LABELS = {
   python: { name: 'Python', label: 'script.py', colorClass: 'python' },
@@ -84,6 +86,8 @@ const CodePanel = forwardRef(function CodePanel(
     onClearChallenge,
     onNextChallenge,
     onExitChallenge,
+    pendingRunStamp = 0,
+    onExecutingChange,
   },
   ref
 ) {
@@ -93,6 +97,7 @@ const CodePanel = forwardRef(function CodePanel(
   const [executionOutput, setExecutionOutput] = useState('');
   const [executionError, setExecutionError] = useState('');
   const [executionStatusMsg, setExecutionStatusMsg] = useState('');
+  const [clearOnRun, setClearOnRun] = useState(true);
   const [cdnFallbackPrompt, setCdnFallbackPrompt] = useState(false);
   const [cmdCopied, setCmdCopied] = useState(false);
   const [isExecuting, setIsExecuting] = useState(false);
@@ -112,7 +117,28 @@ const CodePanel = forwardRef(function CodePanel(
   const offlineInputsRef = useRef([]);
   const pendingDebugTraceRef = useRef(false);
   const runTokenRef = useRef(0);
+  const abortCtrlRef = useRef(null);
+  const lastProcessedRunStampRef = useRef(0);
   const tablistRef = useRef(null);
+
+  useEffect(() => {
+    onExecutingChange?.(isExecuting);
+  }, [isExecuting, onExecutingChange]);
+
+  const handleStopExecution = () => {
+    runTokenRef.current += 1;
+    if (abortCtrlRef.current) {
+      abortCtrlRef.current.abort();
+      abortCtrlRef.current = null;
+    }
+    setIsExecuting(false);
+    setExecutionStatusMsg('');
+    setAwaitingPrompt('');
+    setOfflineMode(false);
+    setExecutionOutput((prev) =>
+      prev ? `${prev}<br><span class="console-warn">[Stopped by student]</span>` : 'Execution stopped.'
+    );
+  };
   const inlineOutputRef = useRef(null);
   const codeWrapperRef = useRef(null);
 
@@ -376,23 +402,34 @@ const CodePanel = forwardRef(function CodePanel(
       setStageSession(null);
     }
 
+    if (abortCtrlRef.current) {
+      abortCtrlRef.current.abort();
+    }
+    const ctrl = new AbortController();
+    abortCtrlRef.current = ctrl;
+
+    const previousOutputSnapshot = !clearOnRun && executionOutput ? executionOutput : '';
+    const stampHeader = `<div class="console-run-divider">── Run ${new Date().toLocaleTimeString()} ──</div>`;
+    const formatRunOut = (nextHtml) =>
+      previousOutputSnapshot ? `${previousOutputSnapshot}<br>${stampHeader}${nextHtml}` : nextHtml;
+
     setIsExecuting(true);
     setDebugSession(null);
     pendingDebugTraceRef.current = false;
     setAwaitingPrompt('');
     setExecutionError('');
-    setExecutionOutput('');
+    if (clearOnRun) setExecutionOutput('');
     setOfflineMode(false);
     offlineInputsRef.current = [];
 
     if (currentLanguage === 'java') {
       try {
-        const result = await executeJavaCodeAsync(code);
-        if (token !== runTokenRef.current) return;
+        const result = await executeJavaCodeAsync(code, { signal: ctrl.signal });
+        if (token !== runTokenRef.current || result.status === 'stopped') return;
         if (result.status === 'success') {
-          setExecutionOutput(result.output);
+          setExecutionOutput(formatRunOut(result.output));
         } else {
-          setExecutionError(result.output);
+          setExecutionError(result.error || result.output);
         }
       } catch (err) {
         if (token !== runTokenRef.current) return;
@@ -405,16 +442,16 @@ const CodePanel = forwardRef(function CodePanel(
 
     if (currentLanguage === 'javascript') {
       try {
-        const result = await executeJSCode(code, []);
-        if (token !== runTokenRef.current) return;
+        const result = await executeJSCode(code, [], { signal: ctrl.signal });
+        if (token !== runTokenRef.current || result.status === 'stopped') return;
         if (result.status === 'await_input') {
           setOfflineMode(true);
-          setExecutionOutput(result.output || '');
+          setExecutionOutput(formatRunOut(result.output || ''));
           setAwaitingPrompt(result.prompt || 'Input required:');
         } else if (result.status === 'success') {
-          setExecutionOutput(result.output);
+          setExecutionOutput(formatRunOut(result.output));
         } else {
-          setExecutionError(result.output);
+          setExecutionError(result.error || result.output);
         }
       } catch (err) {
         if (token !== runTokenRef.current) return;
@@ -431,17 +468,18 @@ const CodePanel = forwardRef(function CodePanel(
         const wasmRes = await executePythonPyodideAsync(code, [], {
           pyodidePackages: effectiveRuntime.pyodidePackages,
           micropipPackages: effectiveRuntime.micropipPackages,
+          signal: ctrl.signal,
           onStatus: (msg) => {
             if (token === runTokenRef.current) setExecutionStatusMsg(msg);
           },
         });
-        if (token !== runTokenRef.current) return;
+        if (token !== runTokenRef.current || wasmRes.status === 'stopped') return;
         if (wasmRes.status === 'await_input') {
           setOfflineMode(true);
-          setExecutionOutput(wasmRes.output || '');
+          setExecutionOutput(formatRunOut(wasmRes.output || ''));
           setAwaitingPrompt(wasmRes.prompt || 'Input required:');
         } else if (wasmRes.status === 'success') {
-          setExecutionOutput(wasmRes.output);
+          setExecutionOutput(formatRunOut(wasmRes.output));
           if (wasmRes.hasPlots && !isSplitView) {
             setActiveTab('console');
           }
@@ -453,14 +491,14 @@ const CodePanel = forwardRef(function CodePanel(
           setExecutionError(wasmRes.error || 'Python execution failed.');
         }
       } else {
-        const offlineRes = await executePythonOfflineAsync(code, []);
-        if (token !== runTokenRef.current) return;
+        const offlineRes = await executePythonOfflineAsync(code, [], { signal: ctrl.signal });
+        if (token !== runTokenRef.current || offlineRes.status === 'stopped') return;
         if (offlineRes.status === 'await_input') {
           setOfflineMode(true);
-          setExecutionOutput(offlineRes.output || '');
+          setExecutionOutput(formatRunOut(offlineRes.output || ''));
           setAwaitingPrompt(offlineRes.prompt || 'Input required:');
         } else if (offlineRes.status === 'success') {
-          setExecutionOutput(offlineRes.output);
+          setExecutionOutput(formatRunOut(offlineRes.output));
         } else {
           setExecutionError(offlineRes.error || 'Python execution failed.');
         }
@@ -529,11 +567,22 @@ const CodePanel = forwardRef(function CodePanel(
 
   useImperativeHandle(ref, () => ({
     runCode: handleRunCode,
+    stopCode: handleStopExecution,
     startDebug: handleStartDebug,
     openStage: () => setActiveTab('stage'),
     openCode: () => setActiveTab('code'),
     openLocalIdeGuide: () => setActiveTab('console'),
   }));
+
+  useEffect(() => {
+    if (!pendingRunStamp || pendingRunStamp === lastProcessedRunStampRef.current) return;
+    lastProcessedRunStampRef.current = pendingRunStamp;
+    if (isLocalIdeOnly) {
+      setActiveTab('console');
+      return;
+    }
+    handleRunCode();
+  }, [pendingRunStamp]);
 
   const submitUserInput = async (userInput) => {
     if (!offlineMode) return;
@@ -666,7 +715,7 @@ const CodePanel = forwardRef(function CodePanel(
               onClick={() => setActiveTab('console')}
             >
               <ConsoleIcon size={15} />
-              <span>Console</span>
+              <span>Output</span>
               {hasConsoleRun && (
                 <span
                   className={`console-status-dot ${
@@ -932,13 +981,32 @@ const CodePanel = forwardRef(function CodePanel(
                 </span>
               )}
               {!isLocalIdeOnly && (
-                <button
-                  type="button"
-                  className="console-expand-link"
-                  onClick={() => setShowExecutionModal(true)}
-                >
-                  Pop Out
-                </button>
+                <div className="console-bar-actions">
+                  <button
+                    type="button"
+                    className={`console-expand-link ${clearOnRun ? 'is-active' : ''}`}
+                    onClick={() => setClearOnRun((v) => !v)}
+                    title={clearOnRun ? 'Clears previous output on each Run' : 'Keeps previous runs visible with divider'}
+                  >
+                    {clearOnRun ? 'Auto-Clear: On' : 'Auto-Clear: Off'}
+                  </button>
+                  {isExecuting && (
+                    <button
+                      type="button"
+                      className="console-stop-inline-btn"
+                      onClick={handleStopExecution}
+                    >
+                      Stop
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="console-expand-link"
+                    onClick={() => setShowExecutionModal(true)}
+                  >
+                    Pop Out
+                  </button>
+                </div>
               )}
             </div>
 
@@ -1064,6 +1132,11 @@ const CodePanel = forwardRef(function CodePanel(
                 </div>
               ) : executionError ? (
                 <div key="console-error" className="execution-error">
+                  {getStudentErrorHint(executionError, currentLanguage) && (
+                    <div className="student-error-hint">
+                      {getStudentErrorHint(executionError, currentLanguage)}
+                    </div>
+                  )}
                   <pre className="error-body">{executionError}</pre>
                 </div>
               ) : awaitingPrompt && !isCollapsed && !showExecutionModal ? (

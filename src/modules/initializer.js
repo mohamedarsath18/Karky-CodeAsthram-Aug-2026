@@ -84,6 +84,8 @@ import './turtle/blocks.js';
 import '../generators/python/turtle.js';
 import './stage_blocks.js';
 import '../generators/python/stage.js';
+import './essentials/unified_blocks.js';
+import '../generators/python/unified.js';
 
 import * as Blockly from 'blockly/core';
 import { FieldMultilineInput } from '@blockly/field-multilineinput';

@@ -7,6 +7,7 @@
 import { escapeHtml } from './sanitizeHtml.js';
 
 const EXECUTION_TIMEOUT_MS = 5000;
+const MAX_OUTPUT_LINES = 500;
 
 function formatOfflineValue(val) {
   if (val === null || val === undefined) return 'None';
@@ -459,9 +460,17 @@ export function transpilePythonSubset(source, options = {}) {
 
 const RUNTIME_PREAMBLE = `
 const __logs = [];
+let __logsTruncated = false;
 let __inputCursor = 0;
+const __pushLog = (line) => {
+  if (__logs.length >= ${MAX_OUTPUT_LINES}) {
+    __logsTruncated = true;
+    return;
+  }
+  __logs.push(String(line));
+};
 const __pyPrint = (...args) => {
-  __logs.push(args.map((a) => __pyStr(a)).join(' '));
+  __pushLog(args.map((a) => __pyStr(a)).join(' '));
 };
 const __pyStr = (val) => {
   if (val === null || val === undefined) return 'None';
@@ -535,7 +544,11 @@ const stage = {
 const __pyInput = (prompt = '') => {
   if (__inputCursor < __inputs.length) {
     const val = __inputs[__inputCursor++];
-    if (prompt) __logs.push(String(prompt) + String(val));
+    if (prompt) {
+      const p = String(prompt);
+      const sep = /\\s$/.test(p) ? '' : ' ';
+      __pushLog(p + sep + String(val));
+    }
     return String(val);
   }
   const err = new Error(String(prompt || 'Input required:'));
@@ -545,7 +558,11 @@ const __pyInput = (prompt = '') => {
 };
 `;
 
-function runOfflinePythonInWorker(transpiledCode, inputs = []) {
+function runOfflinePythonInWorker(transpiledCode, inputs = [], options = {}) {
+  const signal = options?.signal;
+  if (signal?.aborted) {
+    return Promise.resolve({ status: 'stopped', output: 'Execution stopped.', error: '' });
+  }
   const preambleLiteral = JSON.stringify(RUNTIME_PREAMBLE);
   const workerSource = `
     const __RUNTIME_PREAMBLE = ${preambleLiteral};
@@ -560,7 +577,7 @@ function runOfflinePythonInWorker(transpiledCode, inputs = []) {
             __RUNTIME_PREAMBLE +
             '\\n(function(){\\n' +
             code +
-            '\\n})();\\nreturn { logs: __logs };'
+            '\\n})();\\nif (__logsTruncated) __logs.push("[Output paused after ${MAX_OUTPUT_LINES} lines to keep your browser responsive.]");\\nreturn { logs: __logs };'
         );
         const result = fn(__inputs);
         self.postMessage({
@@ -569,6 +586,9 @@ function runOfflinePythonInWorker(transpiledCode, inputs = []) {
           executionTime: (performance.now() - startTime).toFixed(2)
         });
       } catch (err) {
+        if (__logsTruncated && Array.isArray(err?.__logs)) {
+          err.__logs.push('[Output paused after ${MAX_OUTPUT_LINES} lines to keep your browser responsive.]');
+        }
         if (err && err.__awaitInput) {
           self.postMessage({
             status: 'await_input',
@@ -593,9 +613,18 @@ function runOfflinePythonInWorker(transpiledCode, inputs = []) {
 
     const cleanup = () => {
       clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onAbort);
       if (worker) worker.terminate();
       URL.revokeObjectURL(blobUrl);
     };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve({ status: 'stopped', output: 'Execution stopped by user.', error: '' });
+    };
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
     const timer = setTimeout(() => {
       if (settled) return;
@@ -671,7 +700,7 @@ function runOfflinePythonInWorker(transpiledCode, inputs = []) {
 /**
  * Runs core Python code in an isolated browser Web Worker (or Node CLI fallback).
  */
-export async function executePythonOfflineAsync(code, inputs = []) {
+export async function executePythonOfflineAsync(code, inputs = [], options = {}) {
   if (!code || !code.trim()) {
     return { status: 'error', output: 'No Python code to execute.', error: 'No Python code to execute.' };
   }
@@ -689,7 +718,7 @@ export async function executePythonOfflineAsync(code, inputs = []) {
   }
 
   if (typeof Worker !== 'undefined' && typeof Blob !== 'undefined' && typeof URL?.createObjectURL === 'function') {
-    return runOfflinePythonInWorker(transpiled, inputs);
+    return runOfflinePythonInWorker(transpiled, inputs, options);
   }
 
   // Node CLI fallback for automated unit tests

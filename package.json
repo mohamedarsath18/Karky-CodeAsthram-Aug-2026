@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "vite",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "verify:content": "node scripts/verify-templates.mjs"
   },
   "dependencies": {
     "@blockly/field-multilineinput": "^13.5.1",

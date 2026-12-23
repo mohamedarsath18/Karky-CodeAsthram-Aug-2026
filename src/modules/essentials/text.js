@@ -1,6 +1,6 @@
 import * as Blockly from 'blockly';
-import { createPlusField } from '../../plugins/block-plus-minus/field_plus';
-import { createMinusField } from '../../plugins/block-plus-minus/field_minus';
+import { createPlusField } from '../../plugins/block-plus-minus/field_plus.js';
+import { createMinusField } from '../../plugins/block-plus-minus/field_minus.js';
 // Use the field package that is installed in package.json.
 // The project dependency is @blockly/field-multilineinput (not field-multilinetext).
 import '@blockly/field-multilineinput';
@@ -308,7 +308,7 @@ const textBlocks = [
         "check": "String"
       }
     ],
-    "message1": "number of replacements %1",
+    "message1": "limit count (optional) %1",
     "args1": [
       {
         "type": "input_value",
@@ -318,8 +318,8 @@ const textBlocks = [
     ],
     "inputsInline": true,
     "output": "String",
-    "colour": "#4D6A94",
-    "tooltip": "Replaces all or a specified number of occurrences of a substring with another string.",
+    "style": "text_blocks",
+    "tooltip": "Replaces occurrences of a substring with another string.",
     "helpUrl": "https://docs.python.org/3/library/stdtypes.html#str.replace"
   },
   {
@@ -516,6 +516,18 @@ const blocksToRegister = textBlocks.filter(b => {
 // Define mutators first
 const textConcatMutator = {
   itemCount_: 2,
+
+  mutationToDom: function () {
+    const container = Blockly.utils.xml.createElement('mutation');
+    container.setAttribute('items', String(this.itemCount_ || 2));
+    return container;
+  },
+
+  domToMutation: function (xmlElement) {
+    const parsed = parseInt(xmlElement?.getAttribute?.('items'), 10);
+    this.itemCount_ = Number.isFinite(parsed) ? parsed : 2;
+    this.updateShape_();
+  },
 
   saveExtraState: function () {
     return {

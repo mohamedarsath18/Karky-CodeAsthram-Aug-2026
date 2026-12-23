@@ -91,8 +91,9 @@ Blockly.defineBlocksWithJsonArray([
       },
       { "type": "input_value", "name": "B" }
     ],
+    "inputsInline": true,
     "output": "Boolean",
-    "colour": "#9B59B6",
+    "style": "logic_blocks",
     "tooltip": "Build a conditional expression: comparisons, membership, identity."
   }
 ]);
@@ -111,8 +112,9 @@ Blockly.defineBlocksWithJsonArray([
       },
       { "type": "input_value", "name": "RIGHT", "check": "Boolean" }
     ],
+    "inputsInline": true,
     "output": "Boolean",
-    "colour": "#9B59B6",
+    "style": "logic_blocks",
     "extensions": ["logic_combine_update_shape"],
     "tooltip": "Combine boolean expressions using and/or/not. Hides RIGHT when using 'not'."
   }

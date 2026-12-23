@@ -28,9 +28,10 @@ Blockly.defineBlocksWithJsonArray([
         "name": "VALUE"
       }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
-    "colour": "#4A90E2",
+    "style": "variable_blocks",
     "tooltip": "Declare a typed Java variable with initial value."
   },
   // Variable assignment: x = 20;
@@ -48,9 +49,10 @@ Blockly.defineBlocksWithJsonArray([
         "name": "VALUE"
       }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
-    "colour": "#4A90E2",
+    "style": "variable_blocks",
     "tooltip": "Reassign an existing Java variable."
   },
   // Primitive type selector
@@ -98,8 +100,9 @@ Blockly.defineBlocksWithJsonArray([
         "name": "VALUE"
       }
     ],
+    "inputsInline": true,
     "output": null,
-    "colour": "#4A90E2",
+    "style": "variable_blocks",
     "tooltip": "Cast a value to a Java type."
   },
   // Constant declaration: final double PI = 3.14159;
@@ -127,9 +130,10 @@ Blockly.defineBlocksWithJsonArray([
         "name": "VALUE"
       }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
-    "colour": "#4A90E2",
+    "style": "variable_blocks",
     "tooltip": "Declare an immutable constant in Java."
   },
 
@@ -157,9 +161,10 @@ Blockly.defineBlocksWithJsonArray([
       { "type": "input_value", "name": "BY" },
       { "type": "input_statement", "name": "DO" }
     ],
+    "inputsInline": true,
     "previousStatement": null,
     "nextStatement": null,
-    "colour": "#9B59B6",
+    "style": "loop_blocks",
     "tooltip": "Java standard index-based for loop."
   },
   // Enhanced For-each loop: for (String item : list)

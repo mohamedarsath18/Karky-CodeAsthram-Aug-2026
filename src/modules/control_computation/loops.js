@@ -1,30 +1,49 @@
-import * as Blockly from "blockly/core";
+import { resolveBlockly } from "../essentials/dropdownShapeHelper.js";
+const Blockly = resolveBlockly();
 // While loop block (infinite or expression-based)
 Blockly.defineBlocksWithJsonArray([
   {
     "type": "control_while_true_inline",
-    "message0": "while %1 %2 do %3",
+    "message0": "while %1",
     "args0": [
-      { "type": "field_dropdown", "name": "COND_MODE", "options": [["True", "TRUE"], ["expression", "EXPR"]] },
-      { "type": "input_value", "name": "COND", "check": "Boolean" },
+      { "type": "field_dropdown", "name": "COND_MODE", "options": [["True", "TRUE"], ["expression", "EXPR"]] }
+    ],
+    "message1": "%1",
+    "args1": [
+      { "type": "input_value", "name": "COND", "check": "Boolean" }
+    ],
+    "message2": "do %1",
+    "args2": [
       { "type": "input_statement", "name": "DO" }
     ],
     "previousStatement": null,
     "nextStatement": null,
-    "colour": "#9B59B6",
-    "tooltip": "While loop. Defaults to an infinite loop.",
+    "style": "loop_blocks",
+    "inputsInline": true,
+    "extensions": ["control_while_true_inline_extension"],
+    "tooltip": "While loop. Toggle between infinite loop and custom condition.",
     "helpUrl": "https://docs.python.org/3/reference/compound_stmts.html#the-while-statement"
   }
 ]);
 
+if (Blockly.Extensions.isRegistered('control_while_true_inline_extension')) {
+  Blockly.Extensions.unregister('control_while_true_inline_extension');
+}
 Blockly.Extensions.register('control_while_true_inline_extension', function () {
-  this.setOnChange(function () {
-    const mode = this.getFieldValue('COND_MODE');
+  const field = this.getField('COND_MODE');
+  const apply = (mode) => {
     const condInput = this.getInput('COND');
     if (!condInput) return;
-    condInput.setVisible(mode === 'EXPR');
+    condInput.setVisible((mode ?? field?.getValue()) === 'EXPR');
     if (this.rendered) this.render();
-  });
+  };
+  if (field) {
+    field.setValidator((newVal) => {
+      apply(newVal);
+      return newVal;
+    });
+  }
+  apply(field?.getValue());
 });
 Blockly.defineBlocksWithJsonArray([
   {
@@ -114,8 +133,8 @@ Blockly.defineBlocksWithJsonArray([
     "helpUrl": "https://docs.python.org/3/tutorial/controlflow.html#break-and-continue-statements"
   }
 ]);
-import { createPlusField } from "..\/..\/plugins\/block-plus-minus\/field_plus";
-import { createMinusField } from "..\/..\/plugins\/block-plus-minus\/field_minus";
+import { createPlusField } from "../../plugins/block-plus-minus/field_plus.js";
+import { createMinusField } from "../../plugins/block-plus-minus/field_minus.js";
 const forZipMutator = {
   itemCount_: 2,
   mutationToDom: function () {

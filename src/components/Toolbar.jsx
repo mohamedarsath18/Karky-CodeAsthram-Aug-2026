@@ -1,8 +1,10 @@
 import React, { useCallback, useRef, useState } from 'react';
 import Tooltip from './Tooltip';
 import {
+  AwardIcon,
   CodeIcon,
   DownloadIcon,
+  FolderIcon,
   HeroRunPlayIcon,
   HidePanelIcon,
   HomeIcon,
@@ -25,6 +27,9 @@ const STUDIO_LANGUAGES = [
 
 export default function Toolbar({
   onRun,
+  onStopExecution,
+  isExecuting = false,
+  saveStatus = 'saved',
   runtimeCapability = null,
   onToggleCollapse,
   isCollapsed,
@@ -34,7 +39,9 @@ export default function Toolbar({
   isTutorialActive = false,
   onGoHome,
   onToggleTutorials,
+  onToggleGuidedTutorials,
   onToggleTemplates,
+  onOpenLibrary,
   onOpenCommandPalette,
   currentLanguage = 'python',
   onLanguageChange,
@@ -175,6 +182,15 @@ export default function Toolbar({
               </button>
             );
           })}
+          {!isChallengeActive && (
+            <span
+              className={`toolbar-autosave-pill ${saveStatus === 'saving' ? 'is-saving' : 'is-saved'}`}
+              title={saveStatus === 'saving' ? 'Saving workspace locally...' : 'Workspace safely saved in browser'}
+            >
+              <span className="autosave-text-full">{saveStatus === 'saving' ? 'Saving…' : 'Saved'}</span>
+              <span aria-hidden="true">{saveStatus === 'saving' ? ' …' : ' ✓'}</span>
+            </span>
+          )}
         </div>
 
         {/* Right Hero Island: Labeled Studio Learning & Run Pills */}
@@ -221,32 +237,75 @@ export default function Toolbar({
             </button>
 
             {FEATURE_FLAGS.feature_tutorials && (
+              <>
+                <button
+                  type="button"
+                  className="hero-pill-btn hero-pill-playlab"
+                  aria-pressed={isChallengeActive}
+                  onClick={() => {
+                    hideTooltip();
+                    onToggleTutorials?.();
+                  }}
+                  onMouseEnter={(e) =>
+                    showTooltipFor(
+                      e.currentTarget,
+                      isChallengeActive
+                        ? 'Switch Play Lab Mission or Pack (Python / JS)'
+                        : 'Play Lab Puzzles (Python & JavaScript)'
+                    )
+                  }
+                  onMouseLeave={hideTooltip}
+                  onFocus={(e) =>
+                    showTooltipFor(
+                      e.currentTarget,
+                      isChallengeActive
+                        ? 'Switch Play Lab Mission or Pack (Python / JS)'
+                        : 'Play Lab Puzzles (Python & JavaScript)'
+                    )
+                  }
+                  onBlur={hideTooltip}
+                  aria-label={isChallengeActive ? 'Switch Play Lab Level' : 'Open Play Lab Missions (Python / JS)'}
+                >
+                  <AwardIcon size={16} />
+                  <span className="hero-pill-label">Play Lab</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="hero-pill-btn hero-pill-tutorials"
+                  aria-pressed={isTutorialActive}
+                  onClick={() => {
+                    hideTooltip();
+                    (onToggleGuidedTutorials || onToggleTutorials)?.();
+                  }}
+                  onMouseEnter={(e) => showTooltipFor(e.currentTarget, 'Step-by-Step Guided Tutorials')}
+                  onMouseLeave={hideTooltip}
+                  onFocus={(e) => showTooltipFor(e.currentTarget, 'Step-by-Step Guided Tutorials')}
+                  onBlur={hideTooltip}
+                  aria-label="Open Guided Tutorials"
+                >
+                  <TutorialsIcon size={17} />
+                  <span className="hero-pill-label">Tutorials</span>
+                </button>
+              </>
+            )}
+
+            {typeof onOpenLibrary === 'function' && (
               <button
                 type="button"
-                className="hero-pill-btn hero-pill-tutorials"
-                aria-pressed={isChallengeActive}
+                className="hero-pill-btn hero-pill-library"
                 onClick={() => {
                   hideTooltip();
-                  onToggleTutorials?.();
+                  onOpenLibrary();
                 }}
-                onMouseEnter={(e) =>
-                  showTooltipFor(
-                    e.currentTarget,
-                    isChallengeActive ? 'Switch Play Lab Mission or Pack' : 'Interactive Puzzles & Guided Tutorials'
-                  )
-                }
+                onMouseEnter={(e) => showTooltipFor(e.currentTarget, 'My Saved Projects, Snapshots & Share Links')}
                 onMouseLeave={hideTooltip}
-                onFocus={(e) =>
-                  showTooltipFor(
-                    e.currentTarget,
-                    isChallengeActive ? 'Switch Play Lab Mission or Pack' : 'Interactive Puzzles & Guided Tutorials'
-                  )
-                }
+                onFocus={(e) => showTooltipFor(e.currentTarget, 'My Saved Projects, Snapshots & Share Links')}
                 onBlur={hideTooltip}
-                aria-label={isChallengeActive ? 'Switch Play Lab Level' : 'Open Play Lab Missions'}
+                aria-label="Open My Library"
               >
-                <TutorialsIcon size={17} />
-                <span className="hero-pill-label">Play Lab</span>
+                <FolderIcon size={16} />
+                <span className="hero-pill-label">Library</span>
               </button>
             )}
 
@@ -259,7 +318,7 @@ export default function Toolbar({
               onMouseLeave={hideTooltip}
               onFocus={(e) => showTooltipFor(e.currentTarget, codeBtnTip)}
               onBlur={hideTooltip}
-              aria-label="Toggle Code and Console Panel"
+              aria-label="Toggle Code and Output Panel"
             >
               {isCollapsed ? <CodeIcon size={17} /> : <HidePanelIcon size={17} />}
               <span className="hero-pill-label">Code</span>
@@ -268,7 +327,22 @@ export default function Toolbar({
 
           <span className="capsule-divider" role="separator" aria-orientation="vertical" />
 
-          {!isChallengeActive && runtimeCapability?.tier === 'local-ide' ? (
+          {isExecuting ? (
+            <button
+              type="button"
+              className="hero-run-cta is-stop"
+              onClick={() => {
+                hideTooltip();
+                onStopExecution?.();
+              }}
+              onMouseEnter={(e) => showTooltipFor(e.currentTarget, 'Stop Running Program')}
+              onMouseLeave={hideTooltip}
+              aria-label="Stop Running Code"
+            >
+              <span className="stop-square-icon" aria-hidden="true" />
+              <span>Stop</span>
+            </button>
+          ) : !isChallengeActive && runtimeCapability?.tier === 'local-ide' ? (
             <button
               type="button"
               className="hero-run-cta is-local-ide"

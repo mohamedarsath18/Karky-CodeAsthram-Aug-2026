@@ -21,6 +21,7 @@ import './storage_persistence/orm.js';
 import './storage_persistence/persistence_utils.js';
 
 import './pandas/blocks.js';
+import './pro_unified_blocks.js';
 import './numpy/blocks.js';
 import './seaborn/blocks.js';
 import './sklearn/blocks.js';

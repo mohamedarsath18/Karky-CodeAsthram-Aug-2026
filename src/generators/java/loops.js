@@ -26,7 +26,7 @@ javaGenerator.forBlock['java_for_loop'] = function (block, generator) {
     const to = getValue(generator, block, Order.NONE, 'TO', 'END') || '10';
     const by = getValue(generator, block, Order.NONE, 'BY', 'STEP') || '1';
     const branch = getStatement(generator, block, 'DO', 'STACK', 'BODY');
-    return `for (int ${variable} = ${from}; ${variable} < ${to}; ${variable} += ${by}) {\n${branch}}\n`;
+    return `for (int ${variable} = ${from}; ${variable} <= ${to}; ${variable} += ${by}) {\n${branch}}\n`;
 };
 
 // Dedicated Java enhanced foreach loop

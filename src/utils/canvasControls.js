@@ -439,21 +439,22 @@ export function computeCornerControlsLayout(metrics, options = {}) {
   const absLeft = Number(metrics?.absoluteMetrics?.left) || 0;
   const absTop = Number(metrics?.absoluteMetrics?.top) || 0;
 
+  // Use the full SVG surface width/height so opening/closing right Inspector never shifts the Bag/Trash dock horizontally
   const rightEdge = options.containerWidth
-    ? Math.min(absLeft + viewWidth, Number(options.containerWidth))
+    ? Math.max(absLeft + viewWidth, Number(options.containerWidth))
     : absLeft + viewWidth;
   const bottomEdge = options.containerHeight
-    ? Math.min(absTop + viewHeight, Number(options.containerHeight))
+    ? Math.max(absTop + viewHeight, Number(options.containerHeight))
     : absTop + viewHeight;
 
   const isNarrow = rightEdge > 0 && rightEdge <= 900;
-  const rightMargin = options.rightMargin ?? (isNarrow ? 24 : 28);
-  const bottomMargin = options.bottomMargin ?? (isNarrow ? 76 : 26);
-  const gap = options.gap ?? 18;
-  const trashWidth = options.trashWidth ?? 82;
-  const trashHeight = options.trashHeight ?? 102;
-  const backpackWidth = options.backpackWidth ?? 82;
-  const backpackHeight = options.backpackHeight ?? 84;
+  const rightMargin = options.rightMargin ?? (isNarrow ? 18 : 26);
+  const bottomMargin = options.bottomMargin ?? (isNarrow ? 124 : 34);
+  const gap = options.gap ?? 14;
+  const trashWidth = options.trashWidth ?? 54;
+  const trashHeight = options.trashHeight ?? 58;
+  const backpackWidth = options.backpackWidth ?? 54;
+  const backpackHeight = options.backpackHeight ?? 58;
 
   const trashLeft = Math.max(24, Math.round(rightEdge - rightMargin - trashWidth));
   const trashTop = Math.max(88, Math.round(bottomEdge - bottomMargin - trashHeight));

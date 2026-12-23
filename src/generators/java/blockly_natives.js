@@ -317,13 +317,34 @@ javaGenerator.forBlock['controls_flow_statements'] = function (block, generator)
 
 // ==================== PROCEDURES BLOCKS ====================
 
+function inferJavaType(exprCode, rawBlock = null) {
+    const t = String(exprCode || '').trim();
+    if (!t || t === 'null') return 'Object';
+    if (rawBlock?.type === 'math_number') {
+        return String(rawBlock.getFieldValue?.('NUM') || '').includes('.') ? 'double' : 'double';
+    }
+    if (/^(?:true|false)$/.test(t) || /(?:==|!=|<=|>=|<|>|&&|\|\||^!)/.test(t)) return 'boolean';
+    if (/^"[\s\S]*"$/.test(t) || /\.toUpperCase\(|\.toLowerCase\(|String\.valueOf/.test(t)) return 'String';
+    if (/(?:\d+\.\d+|\*\s*1\.8|\/\s*\d|Math\.)/.test(t)) return 'double';
+    if (/^\d+$/.test(t)) return 'int';
+    return 'double';
+}
+
+function resolveProcArgs(block) {
+    if (Array.isArray(block.arguments_) && block.arguments_.length > 0) return block.arguments_;
+    if (Array.isArray(block.argumentVarModels_) && block.argumentVarModels_.length > 0) {
+        return block.argumentVarModels_.map((m) => m.name || m.getName?.()).filter(Boolean);
+    }
+    return block.getVars ? block.getVars() : [];
+}
+
 javaGenerator.forBlock['procedures_defnoreturn'] = function (block, generator) {
     const funcName = block.getFieldValue('NAME') || 'myFunction';
     const branch = generator.statementToCode(block, 'STACK');
     const args = [];
-    const variables = block.getVars ? block.getVars() : [];
+    const variables = resolveProcArgs(block);
     for (let i = 0; i < variables.length; i++) {
-        args[i] = 'Object ' + variables[i];
+        args[i] = 'double ' + variables[i];
     }
     return `public static void ${funcName}(${args.join(', ')}) {\n${branch}}\n`;
 };
@@ -332,19 +353,21 @@ javaGenerator.forBlock['procedures_defreturn'] = function (block, generator) {
     const funcName = block.getFieldValue('NAME') || 'myFunction';
     const branch = generator.statementToCode(block, 'STACK');
     const returnValue = generator.valueToCode(block, 'RETURN', Order.NONE) || '';
+    const retBlock = block.getInputTargetBlock?.('RETURN') || null;
+    const returnType = returnValue ? inferJavaType(returnValue, retBlock) : 'void';
     const returnStr = returnValue ? `    return ${returnValue};\n` : '';
     const args = [];
-    const variables = block.getVars ? block.getVars() : [];
+    const variables = resolveProcArgs(block);
     for (let i = 0; i < variables.length; i++) {
-        args[i] = 'Object ' + variables[i];
+        args[i] = 'double ' + variables[i];
     }
-    return `public static Object ${funcName}(${args.join(', ')}) {\n${branch}${returnStr}}\n`;
+    return `public static ${returnType} ${funcName}(${args.join(', ')}) {\n${branch}${returnStr}}\n`;
 };
 
 javaGenerator.forBlock['procedures_callnoreturn'] = function (block, generator) {
     const funcName = block.getFieldValue('NAME') || 'myFunction';
     const args = [];
-    const variables = block.getVars ? block.getVars() : [];
+    const variables = resolveProcArgs(block);
     for (let i = 0; i < variables.length; i++) {
         args[i] = generator.valueToCode(block, 'ARG' + i, Order.NONE) || 'null';
     }
@@ -354,7 +377,7 @@ javaGenerator.forBlock['procedures_callnoreturn'] = function (block, generator) 
 javaGenerator.forBlock['procedures_callreturn'] = function (block, generator) {
     const funcName = block.getFieldValue('NAME') || 'myFunction';
     const args = [];
-    const variables = block.getVars ? block.getVars() : [];
+    const variables = resolveProcArgs(block);
     for (let i = 0; i < variables.length; i++) {
         args[i] = generator.valueToCode(block, 'ARG' + i, Order.NONE) || 'null';
     }

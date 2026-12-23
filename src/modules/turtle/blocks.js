@@ -100,7 +100,7 @@ Blockly.defineBlocksWithJsonArray([
     "type": "turtle_pen_color",
     "message0": "set pen color to %1",
     "args0": [
-      { "type": "input_value", "name": "COLOR", "check": "Colour" }
+      { "type": "input_value", "name": "COLOR", "check": ["Colour", "String"] }
     ],
     "previousStatement": null, "nextStatement": null, "colour": "#4C97FF", "tooltip": "Sets the turtle's pen color.", "helpUrl": "https://docs.python.org/3/library/turtle.html#turtle.pencolor"
   },
@@ -108,7 +108,7 @@ Blockly.defineBlocksWithJsonArray([
     "type": "turtle_fill_color",
     "message0": "set fill color to %1",
     "args0": [
-      { "type": "input_value", "name": "COLOR", "check": "Colour" }
+      { "type": "input_value", "name": "COLOR", "check": ["Colour", "String"] }
     ],
     "previousStatement": null, "nextStatement": null, "colour": "#4C97FF", "tooltip": "Sets the turtle's fill color.", "helpUrl": "https://docs.python.org/3/library/turtle.html#turtle.fillcolor"
   },

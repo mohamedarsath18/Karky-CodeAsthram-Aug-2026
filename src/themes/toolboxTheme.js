@@ -1,6 +1,7 @@
 // src/themes/toolboxTheme.js
 import { SUITES, UNIVERSAL_MODULES, PYTHON_MODULES, JAVA_MODULES, JAVASCRIPT_MODULES } from "../toolbox/suites.js";
 import { adjustColor, hexToHsl } from "../utils/colorUtils.js";
+import { resolveCategorySpec, STUDIO_STYLE_HEX } from "./categoryPalette.js";
 
 const getCssVar = (name, fallback = "") => {
   if (typeof window === "undefined" || !document?.documentElement) return fallback;
@@ -19,31 +20,8 @@ const getReadableText = (bgHex) => {
   }
 };
 
-// Soft Luminous Studio hues mapped per category concept (balanced brightness & calm chroma)
-const STUDIO_HUE_BY_KEYWORD = [
-  [["variable", "basic", "essential"], "#4D7CE8"],        // Periwinkle Cobalt
-  [["loop", "control", "concurr", "async", "comp"], "#E37A56"], // Apricot Coral
-  [["logic", "operator", "if", "else", "exception", "test", "valid"], "#249E8E"], // Lagoon Mint
-  [["math", "sort", "numpy", "sklearn", "torch", "tensor", "transform", "tool"], "#8666E3"], // Soft Iris
-  [["text", "string", "file", "io", "i/o", "console", "system", "local", "web", "request"], "#2CA572"], // Meadow Mint
-  [["list", "array", "tuple", "pandas", "matplotlib", "seaborn", "data"], "#3690D9"], // Cerulean Sky
-  [["function", "method", "graphic", "turtle", "cv2", "image"], "#DC5878"], // Rose Berry
-  [["dict", "object", "json", "fastapi", "server"], "#D98C3E"], // Warm Honey-Ochre
-  [["set", "map", "class", "oop", "database"], "#3D9A8B"], // Sea Sage
-];
-
-const STUDIO_FALLBACK_HUES = [
-  "#4D7CE8", "#E37A56", "#249E8E", "#8666E3", "#2CA572", "#3690D9", "#DC5878", "#D98C3E", "#3D9A8B"
-];
-
-export function resolveCategoryStudioColor(labelOrSlug, index = 0) {
-  const lower = String(labelOrSlug || "").toLowerCase();
-  for (const [keywords, hex] of STUDIO_HUE_BY_KEYWORD) {
-    if (keywords.some((kw) => lower.includes(kw))) {
-      return hex;
-    }
-  }
-  return STUDIO_FALLBACK_HUES[index % STUDIO_FALLBACK_HUES.length];
+export function resolveCategoryStudioColor(labelOrSlug) {
+  return resolveCategorySpec(labelOrSlug).hex || STUDIO_STYLE_HEX.variable_blocks;
 }
 
 const buildBasePaletteFromCss = () => {

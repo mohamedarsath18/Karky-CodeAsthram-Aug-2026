@@ -116,11 +116,16 @@ function openModernBlocklyDialog({ kind, message, defaultValue = '' }, onResolve
 
   if (kind !== 'alert') {
     const cancelBtn = document.createElement('button');
-    cancelBtn.type = 'submit';
-    cancelBtn.value = 'cancel';
+    cancelBtn.type = 'button';
     cancelBtn.className = 'blockly-dialog-btn secondary';
     cancelBtn.textContent = 'Cancel';
-    cancelBtn.formNoValidate = true;
+    cancelBtn.addEventListener('click', () => {
+      try {
+        dialog.close('cancel');
+      } catch {
+        dialog.remove();
+      }
+    });
     if (kind === 'confirm') {
       cancelBtn.autofocus = true;
     }

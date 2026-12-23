@@ -21,9 +21,13 @@ Python.forBlock['text_concat'] = function (block) {
         elements[i] = Python.valueToCode(block, 'ADD' + i, Python.ORDER_NONE) || '\'\'';
     }
 
-    // The generated code will be a series of string additions.
-    // To ensure correct precedence and type, we cast each element to a string.
-    const code = elements.map(element => `str(${element})`).join(' + ');
+    const asCleanString = (el) => {
+        const trimmed = String(el || "''").trim();
+        if (/^(?:['"]|f['"]|str\()/.test(trimmed)) return trimmed;
+        return `str(${trimmed})`;
+    };
+
+    const code = elements.map(asCleanString).join(' + ');
     return [code, Python.ORDER_ADDITIVE];
 };
 

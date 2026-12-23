@@ -83,6 +83,22 @@ pythonGenerator.addImport = function (module) {
 
 const originalFinish = pythonGenerator.finish;
 pythonGenerator.finish = function (code) {
+  // Strip redundant `x = None` top-of-file initializers when those variables are assigned in body
+  if (this.definitions_ && typeof this.definitions_['variables'] === 'string') {
+    const varLines = this.definitions_['variables'].split('\n').filter((line) => {
+      const m = line.match(/^([A-Za-z_]\w*)\s*=\s*None\s*$/);
+      if (!m) return Boolean(line.trim());
+      const v = m[1];
+      const assignedRe = new RegExp(`^\\s*${v}\\s*=`, 'm');
+      return !assignedRe.test(code);
+    });
+    if (varLines.length > 0) {
+      this.definitions_['variables'] = varLines.join('\n');
+    } else {
+      delete this.definitions_['variables'];
+    }
+  }
+
   // Handle both 'import X' and 'from X import Y' statements correctly
   const imports = [...this.imports_]
     .map(m => m.trim()) // Trim each import

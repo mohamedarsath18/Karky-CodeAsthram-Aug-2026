@@ -103,15 +103,27 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  min-height: 26px;
+  min-height: max(28px, var(--target-size, 24px));
   padding: 0 9px;
   border-radius: 999px;
-  border: 1px solid var(--border-subtle, #dce3ef);
+  border: 1px solid var(--border-strong, #94a3b8);
   background: var(--surface-1, #ffffff);
-  color: var(--text, #132033);
+  color: var(--text, #0f172a);
   font-size: 0.72rem;
   font-weight: 700;
   cursor: pointer;
+}
+
+.challenge-hint-close {
+  color: var(--text, #0f172a) !important;
+  opacity: 0.85;
+  border: 1px solid var(--border-subtle, #cbd5e1) !important;
+  min-width: max(26px, var(--target-size, 24px));
+  min-height: max(26px, var(--target-size, 24px));
+}
+
+.challenge-hint-close:hover {
+  opacity: 1;
 }
 
 .challenge-btn.primary {

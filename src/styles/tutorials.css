@@ -423,6 +423,32 @@
   color: #16a34a;
 }
 
+.walkthrough-step-nudge {
+  margin-top: 8px;
+  padding: 8px 11px;
+  border-radius: 8px;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.34);
+  color: #92400E;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+[data-theme="dark"] .walkthrough-step-nudge {
+  color: #FCD34D;
+}
+
+.walkthrough-ctrl-btn.guide {
+  background: rgba(77, 124, 232, 0.14);
+  border-color: rgba(77, 124, 232, 0.32);
+  color: var(--primary-600, #3B5BDB);
+}
+
+[data-theme="dark"] .walkthrough-ctrl-btn.guide {
+  color: #93A8F4;
+}
+
 /* === Controls Footer === */
 .walkthrough-footer {
   padding: 10px 18px 14px;

@@ -31,9 +31,59 @@ try {
 
 Blockly.setLocale(En);
 installBlocklyModernDialogs(Blockly);
+installBlockColorHarmonizer(Blockly);
+if (Blockly.FlyoutButton) {
+  try {
+    Blockly.FlyoutButton.MARGIN_X = 14;
+    Blockly.FlyoutButton.MARGIN_Y = 8;
+  } catch {
+    // Immutable property in some builds
+  }
+}
 
-// Custom Theme & Icon Injector
+function installCreateVariableCallback(workspace) {
+  if (!workspace || typeof workspace.registerButtonCallback !== 'function') return;
+  const registerButton = (ws) => {
+    ws.registerButtonCallback('CREATE_VARIABLE', (button) => {
+      const targetWs = button?.getTargetWorkspace?.() || ws;
+      Blockly.Variables.createVariableButtonHandler(targetWs, (createdName) => {
+        if (!createdName) return;
+        requestAnimationFrame(() => {
+          const toolbox = targetWs.getToolbox?.();
+          const items = toolbox?.getToolboxItems?.() || [];
+          const varsItem = items.find(
+            (item) =>
+              item?.toolboxItemDef_?.custom === 'VARIABLE' ||
+              String(item?.getName?.() || '').toLowerCase() === 'variables'
+          );
+          if (varsItem && toolbox?.setSelectedItem) {
+            toolbox.setSelectedItem(varsItem);
+          } else {
+            toolbox?.selectItemByPosition?.(1);
+          }
+          const fly = targetWs.getFlyout?.();
+          fly?.reflow?.();
+          fly?.position?.();
+        });
+      });
+    });
+  };
+
+  registerButton(workspace);
+  if (typeof workspace.registerToolboxCategoryCallback === 'function') {
+    const defaultVarFlyout = Blockly.Variables?.flyoutCategory;
+    workspace.registerToolboxCategoryCallback('VARIABLE', (ws) => {
+      const items = typeof defaultVarFlyout === 'function' ? defaultVarFlyout(ws) : [];
+      registerButton(ws);
+      return items;
+    });
+  }
+}
+
+// Custom Theme, Lean Renderer & Icon Injector
+import { ASTHRAM_RENDERER_NAME } from '../themes/asthramRenderer.js';
 import { getGlassHorizonTheme } from '../themes/glassHorizonTheme.js';
+import { installBlockColorHarmonizer } from '../themes/blockColorHarmonizer.js';
 import { injectCategoryIcons } from "../utils/toolboxIconInjector.js";
 import { installBlocklyModernDialogs } from "../utils/blocklyDialog.js";
 import iconMap from "../assets/iconMap.js";
@@ -51,6 +101,45 @@ import { WorkspaceSearch } from "@blockly/plugin-workspace-search";
 import { Backpack } from "@blockly/workspace-backpack";
 import '@blockly/toolbox-search';
 import '../plugins/custom-toolbox/CustomCollapsibleCategory.js';
+
+const BLOCK_SEARCH_SYNONYMS = [
+  [/math_arithmetic|js_math_arithmetic|essentials_num_arithmetic/i, 'add plus subtract minus multiply times divide slash arithmetic'],
+  [/controls_for|controls_repeat|controls_while|js_for|js_while|java_for|java_do_while/i, 'loop repeat iterate forever while until count'],
+  [/text_print|js_console_log|java_print|java_printf|essentials_print/i, 'say show display output log print echo write'],
+  [/essentials_safe_input|essentials_input|java_scanner|text_prompt/i, 'ask prompt input read keyboard user'],
+  [/text_concat|text_join/i, 'join merge combine string concat text'],
+  [/math_random/i, 'random dice chance roll'],
+  [/controls_if|if_block|js_if|java_if/i, 'condition branch decision check'],
+  [/lists_create|java_array|js_array|essentials_list/i, 'list array collection items group'],
+  [/variables_|js_var|java_var|essentials_var/i, 'variable store value let const set get'],
+];
+
+function installStudentSynonymSearch(ws) {
+  try {
+    const toolbox = ws.getToolbox?.();
+    const items = toolbox?.getToolboxItems?.() || [];
+    for (const item of items) {
+      const searcher = item?.blockSearcher;
+      if (searcher && typeof searcher.indexBlocks === 'function' && !searcher.__asthramPatched) {
+        const origIndex = searcher.indexBlocks.bind(searcher);
+        searcher.indexBlocks = function (blockItems) {
+          origIndex(blockItems);
+          (blockItems || []).forEach((b) => {
+            const type = b?.type || '';
+            for (const [rx, extra] of BLOCK_SEARCH_SYNONYMS) {
+              if (rx.test(type)) {
+                this.indexBlockText?.(extra, b);
+              }
+            }
+          });
+        };
+        searcher.__asthramPatched = true;
+      }
+    }
+  } catch {
+    // Ignore synonym patch if toolbox uses custom category without blockSearcher
+  }
+}
 
 function BlocklyEditor({
   toolboxConfig,
@@ -99,7 +188,7 @@ function BlocklyEditor({
       toolbox: toolboxConfig,
       trashcan: true,
       scrollbars: true,
-      renderer: "geras",
+      renderer: ASTHRAM_RENDERER_NAME,
       theme: initialTheme,
       grid: {
         spacing: 24,
@@ -128,6 +217,7 @@ function BlocklyEditor({
     });
     workspaceRef.current = workspace;
     prevConfigRef.current = toolboxConfig;
+    installCreateVariableCallback(workspace);
 
     onWorkspaceCreated?.(workspace);
 
@@ -215,6 +305,7 @@ function BlocklyEditor({
       }
     };
     backpack.init();
+    installStudentSynonymSearch(workspace);
 
     // --- Scoped, rAF-batched Toolbox Icon Injection ---
     let iconObserver = null;
@@ -418,6 +509,8 @@ function BlocklyEditor({
       prevConfigRef.current = toolboxConfig;
       try {
         ws.updateToolbox(toolboxConfig);
+        installCreateVariableCallback(ws);
+        installStudentSynonymSearch(ws);
       } catch (err) {
         console.error("Error updating Blockly toolbox:", err);
       }

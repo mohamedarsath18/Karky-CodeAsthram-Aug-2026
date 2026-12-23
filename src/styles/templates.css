@@ -16,6 +16,18 @@
   padding: 24px;
 }
 
+.tpl-btn-primary,
+.tpl-btn-ghost {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.hub-card-desc,
+.hub-list-desc {
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+
 /* === Modal Container === */
 .templates-hub-modal {
   background: #182032;
@@ -30,7 +42,8 @@
   display: flex;
   flex-direction: column;
   overflow: clip;
-  position: relative;
+  position: fixed;
+  z-index: 10000;
   color: var(--text, #f8fafc);
 }
 
@@ -539,6 +552,33 @@
   font-size: 0.77rem;
   font-weight: 600;
   cursor: pointer;
+}
+
+@supports (appearance: base-select) {
+  .tpl-topic-select,
+  .tpl-topic-select::picker(select) {
+    appearance: base-select;
+  }
+
+  .tpl-topic-select::picker(select) {
+    background: var(--surface-1, #ffffff);
+    color: var(--text, #132033);
+    border: 1px solid var(--border-strong, #cbd5e1);
+    border-radius: 12px;
+    padding: 5px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.2);
+  }
+
+  .tpl-topic-select option {
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .tpl-topic-select option:hover {
+    background: rgba(92, 124, 250, 0.14);
+  }
 }
 
 [data-theme="light"] .tpl-topic-select {
