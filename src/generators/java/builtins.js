@@ -61,33 +61,7 @@ javaGenerator.forBlock['tuples_create_with'] = function (block, generator) {
     return [code, Order.ATOMIC];
 };
 
-// Text join/create
-javaGenerator.forBlock['text_join'] = function (block, generator) {
-    const elements = [];
-    for (let i = 0; i < (block.itemCount_ || 0); i++) {
-        let element = '""';
-        if (block.getInput('ADD' + i)) {
-            element = generator.valueToCode(block, 'ADD' + i, Order.NONE);
-        } else if (block.getInput('ITEM' + i)) {
-            element = generator.valueToCode(block, 'ITEM' + i, Order.NONE);
-        }
-        elements.push(element || '""');
-    }
-
-    if (elements.length === 0) {
-        return ['""', Order.ATOMIC];
-    }
-
-    const code = elements.join(' + ');
-    return [code, Order.ADDITION];
-};
-
-// Text create (same as join)
-javaGenerator.forBlock['text_create_join_container'] = javaGenerator.forBlock['text_join'];
-javaGenerator.forBlock['text_create_join_item'] = function (block, generator) {
-    return null; // This is a helper block
-};
-
+// Text create (delegated cleanly; container/item handled in blockly_natives.js, text_join in text.js)
 // Dictionary creation block
 javaGenerator.forBlock['dicts_create_with'] = function (block, generator) {
     generator.addImport('java.util.HashMap');
@@ -153,11 +127,6 @@ javaGenerator.forBlock['controls_dict_comprehension'] = function (block, generat
     }
 
     return [code, Order.FUNCTION_CALL];
-};
-
-// Null/None value
-javaGenerator.forBlock['logic_null'] = function (block, generator) {
-    return ['null', Order.ATOMIC];
 };
 
 javaGenerator.forBlock['essentials_none'] = function (block, generator) {

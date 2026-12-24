@@ -90,9 +90,15 @@
     gap: 1px;
   }
   .canvas-ctrl-btn {
-    min-width: 24px;
-    min-height: 26px;
-    padding: 0 3px;
+    position: relative;
+    min-width: max(32px, var(--target-size, 24px));
+    min-height: max(34px, var(--target-size, 24px));
+    padding: 0 4px;
+  }
+  .canvas-ctrl-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
   }
   .canvas-zoom-readout {
     min-width: 38px;

@@ -1,12 +1,8 @@
 import { pythonGenerator as Python } from 'blockly/python';
 
-// ==============================================================================
-// Built-in Data Structure Methods - Generators (Issue 6)
-// ==============================================================================
+// Built-in data structure method generators (list, tuple, set, dict)
 
-// ============================================================================
-// List Methods
-// ============================================================================
+// List methods
 Python.forBlock['list_method_append'] = function (block) {
     const list = Python.valueToCode(block, 'LIST', Python.ORDER_MEMBER) || '[]';
     const item = Python.valueToCode(block, 'ITEM', Python.ORDER_NONE) || 'None';
@@ -68,9 +64,7 @@ Python.forBlock['list_method_copy'] = function (block) {
     return [`${list}.copy()`, Python.ORDER_FUNCTION_CALL];
 };
 
-// ============================================================================
-// Tuple Methods
-// ============================================================================
+// Tuple methods
 Python.forBlock['tuple_method_count'] = function (block) {
     const tuple = Python.valueToCode(block, 'TUPLE', Python.ORDER_MEMBER) || '()';
     const item = Python.valueToCode(block, 'ITEM', Python.ORDER_NONE) || 'None';
@@ -83,9 +77,7 @@ Python.forBlock['tuple_method_index'] = function (block) {
     return [`${tuple}.index(${item})`, Python.ORDER_FUNCTION_CALL];
 };
 
-// ============================================================================
-// Set Methods
-// ============================================================================
+// Set methods
 Python.forBlock['set_method_add'] = function (block) {
     const set = Python.valueToCode(block, 'SET', Python.ORDER_MEMBER) || 'set()';
     const item = Python.valueToCode(block, 'ITEM', Python.ORDER_NONE) || 'None';
@@ -138,9 +130,7 @@ Python.forBlock['set_method_update'] = function (block) {
     return `${set}.update(${other})\n`;
 };
 
-// ============================================================================
-// Dictionary Methods
-// ============================================================================
+// Dictionary methods
 Python.forBlock['dict_method_get'] = function (block) {
     const dict = Python.valueToCode(block, 'DICT', Python.ORDER_MEMBER) || '{}';
     const key = Python.valueToCode(block, 'KEY', Python.ORDER_NONE) || 'None';

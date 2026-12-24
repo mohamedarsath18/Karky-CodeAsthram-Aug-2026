@@ -44,6 +44,7 @@ export default function Toolbar({
   onOpenLibrary,
   onOpenCommandPalette,
   currentLanguage = 'python',
+  compatibility = null,
   onLanguageChange,
 }) {
   const heroToolbarRef = useRef(null);
@@ -135,8 +136,6 @@ export default function Toolbar({
             target="_blank"
             rel="noopener noreferrer"
             className="toolbar-brand-link"
-            onMouseEnter={(e) => showTooltipFor(e.currentTarget, 'Visit Tarcin Robotics (tarcin.in)')}
-            onMouseLeave={hideTooltip}
             aria-label="CodeAsthram by Tarcin (opens in new tab)"
           >
             <CodeAsthramLogo />
@@ -148,8 +147,6 @@ export default function Toolbar({
               target="_blank"
               rel="noopener noreferrer"
               className="partner-chip-link"
-              onMouseEnter={(e) => showTooltipFor(e.currentTarget, 'Visit Karky Academy')}
-              onMouseLeave={hideTooltip}
               aria-label="Karky Academy About Page (opens in new tab)"
             >
               <KarkyAcademyLogo />
@@ -166,29 +163,37 @@ export default function Toolbar({
         >
           {visibleLanguages.map((lang) => {
             const active = lang.id === currentLanguage;
+            const compat = compatibility?.[lang.id];
+            const hasWarning = Boolean(compat && compat.compatible === false);
             return (
               <button
                 key={lang.id}
                 type="button"
                 role="radio"
                 aria-checked={active}
-                className={`lang-pill-btn lang-pill-${lang.id} ${active ? 'active' : ''}`}
+                className={`lang-pill-btn lang-pill-${lang.id} ${active ? 'active' : ''} ${hasWarning ? 'has-compat-warning' : ''}`}
                 onClick={() => lang.id !== currentLanguage && onLanguageChange?.(lang.id)}
-                title={`Switch studio to ${lang.name}`}
+                title={
+                  hasWarning
+                    ? `${lang.name}: ${compat.summary}`
+                    : `Target runtime: ${lang.name} (live across Python, JavaScript & Java)`
+                }
               >
                 <LangBadgeIcon language={lang.id} size={17} />
                 <span className="lang-pill-label-full">{lang.name}</span>
                 <span className="lang-pill-label-short">{lang.short}</span>
+                {hasWarning && (
+                  <span
+                    className="lang-compat-dot"
+                    aria-label={`${lang.name} partial compatibility warning`}
+                  />
+                )}
               </button>
             );
           })}
-          {!isChallengeActive && (
-            <span
-              className={`toolbar-autosave-pill ${saveStatus === 'saving' ? 'is-saving' : 'is-saved'}`}
-              title={saveStatus === 'saving' ? 'Saving workspace locally...' : 'Workspace safely saved in browser'}
-            >
-              <span className="autosave-text-full">{saveStatus === 'saving' ? 'Saving…' : 'Saved'}</span>
-              <span aria-hidden="true">{saveStatus === 'saving' ? ' …' : ' ✓'}</span>
+          {!isChallengeActive && saveStatus === 'saving' && (
+            <span className="sr-only" role="status">
+              Saving workspace locally
             </span>
           )}
         </div>

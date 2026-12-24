@@ -13,15 +13,13 @@
   scrollbar-color: var(--scrollbar-thumb) transparent;
   perspective: none !important;
   border: 1px solid var(--toolbox-border, #dce3ef) !important;
-  border-radius: 20px !important;
+  border-radius: 16px !important;
   width: 224px !important;
   min-width: 224px !important;
   max-width: 224px !important;
   box-sizing: border-box !important;
-  background: var(--toolbox-bg, #fafaf8) !important;
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  box-shadow: var(--shadow-float, 0 12px 32px rgba(17, 20, 28, 0.10)) !important;
+  background: var(--surface-1, #fafaf8) !important;
+  box-shadow: var(--shadow-1, 0 4px 16px rgba(17, 20, 28, 0.08)) !important;
   transform: translateZ(0);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -163,10 +161,10 @@
 .blocklyToolboxCategory.blocklyToolboxCategorySelected,
 .blocklyTreeRow.blocklyTreeSelected,
 .blocklyTreeRow.blocklyTreeSelected.custom-category-row {
-  background: var(--toolbox-selected-bg, rgba(59, 91, 219, 0.09)) !important;
+  background: var(--cat-accent-bg, var(--toolbox-selected-bg, rgba(59, 91, 219, 0.09))) !important;
   font-weight: 700 !important;
   color: var(--toolbox-fg, var(--text)) !important;
-  border-left: 3px solid var(--primary-500, #3B5BDB) !important;
+  border-left: 3px solid var(--cat-accent, var(--primary-500, #3B5BDB)) !important;
   padding-left: 8px !important;
   box-shadow: none !important;
 }
@@ -174,8 +172,8 @@
 [data-theme="dark"] .blocklyToolboxCategory.blocklyToolboxSelected,
 [data-theme="dark"] .blocklyToolboxCategory.blocklyToolboxCategorySelected,
 [data-theme="dark"] .blocklyTreeRow.blocklyTreeSelected {
-  background: var(--toolbox-selected-bg, rgba(107, 132, 242, 0.14)) !important;
-  border-left: 3px solid var(--primary-500, #6B84F2) !important;
+  background: var(--cat-accent-bg-dark, var(--toolbox-selected-bg, rgba(107, 132, 242, 0.14))) !important;
+  border-left: 3px solid var(--cat-accent, var(--primary-500, #6B84F2)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
@@ -223,84 +221,7 @@
   transform: scale(1.05);
 }
 
-/* =========================================================================
-   VIBRANT SEMANTIC CATEGORY PODS & SIGNATURE GOLD / ACCENT TINTS
-   ========================================================================= */
-
-/* Variables: Royal Indigo */
-.category-pod-variables,
-.category-pod-variables_and_types,
-.category-pod-basics_and_types {
-  background: rgba(59, 130, 246, 0.14) !important;
-}
-
-/* Loops / Control: Signature Python Gold / Warm Amber */
-.category-pod-loops,
-.category-pod-control_and_loops,
-.category-pod-control_computation {
-  background: rgba(245, 158, 11, 0.18) !important;
-}
-
-/* Logic & Decisions: Cyan Teal */
-.category-pod-logic,
-.category-pod-operators_and_logic {
-  background: rgba(6, 182, 212, 0.14) !important;
-}
-
-/* Math: Violet Purple */
-.category-pod-math {
-  background: rgba(139, 92, 246, 0.14) !important;
-}
-
-/* Text & Strings: Emerald Green */
-.category-pod-text,
-.category-pod-text_and_localization {
-  background: rgba(16, 185, 129, 0.14) !important;
-}
-
-/* Functions & Methods: Rose Fuchsia */
-.category-pod-functions,
-.category-pod-functions_and_scope,
-.category-pod-methods,
-.category-pod-methods_and_functions {
-  background: rgba(236, 72, 153, 0.14) !important;
-}
-
-/* Lists & Arrays: Sky Blue */
-.category-pod-lists,
-.category-pod-arrays_and_methods,
-.category-pod-arrays_and_lists {
-  background: rgba(2, 132, 199, 0.14) !important;
-}
-
-/* Dictionaries & Objects: Coral */
-.category-pod-dicts,
-.category-pod-dictionaries,
-.category-pod-objects_and_json {
-  background: rgba(249, 115, 22, 0.14) !important;
-}
-
-/* Sets & Maps: Teal */
-.category-pod-sets,
-.category-pod-maps_and_sets {
-  background: rgba(20, 184, 166, 0.14) !important;
-}
-
-/* Classes & OOP: Purple Orchid */
-.category-pod-classes,
-.category-pod-oop_and_classes {
-  background: rgba(168, 85, 247, 0.14) !important;
-}
-
-/* Sorting & Algorithms: Gold Amber */
-.category-pod-sorting {
-  background: rgba(234, 179, 8, 0.18) !important;
-}
-
-/* If/Else: Coral Rose */
-.category-pod-if_else {
-  background: rgba(244, 63, 94, 0.14) !important;
-}
+/* Category icon pod colors are driven 1:1 by --pod-bg and --pod-border from categoryPalette.js */
 
 .blocklyToolboxCategoryLabel,
 .blocklyTreeLabel {
@@ -338,17 +259,10 @@
   display: none !important;
 }
 
-/* ===========================================================================
-   SEARCH INPUT — EXACT ROOT CAUSE FIX
-   @blockly/toolbox-search sets id="toolbox-search-input" on BOTH:
-     - the outer container <div>  (blocklyToolboxCategoryContainer)
-     - the inner <input>
-   Using bare #toolbox-search-input styled BOTH as search boxes → double search.
-   Fix: qualify every selector with the `input` type to target only the <input>,
-   and explicitly suppress all visual styling on the container <div>.
-   =========================================================================== */
+/* Search input: target inner <input> rather than outer #toolbox-search-input container.
+   @blockly/toolbox-search sets id="toolbox-search-input" on both elements, so bare #toolbox-search-input creates duplicate boxes. */
 
-/* Suppress the outer container div that shares the id — zero it out */
+/* Zero out outer container div sharing the id */
 div#toolbox-search-input,
 div.blocklyToolboxCategoryContainer:has(input#toolbox-search-input) {
   all: unset !important;
@@ -445,11 +359,7 @@ input#toolbox-search-input:focus-visible,
   box-shadow: 0 0 0 3px var(--focus-ring, rgba(59, 130, 246, 0.35)) !important;
 }
 
-/* =====================================================================
-   SLIM FLOATING BLOCKLY SCROLLBARS
-   Blockly.Scrollbar.scrollbarThickness = 6 handles layout allocation.
-   CSS renders invisible track and subtle translucent floating pill.
-   ===================================================================== */
+/* Slim floating Blockly scrollbars (6px allocation in BlocklyEditor.jsx) */
 
 /* Scrollbar track background: completely invisible */
 .blocklyScrollbarBackground {
@@ -491,65 +401,67 @@ input#toolbox-search-input:focus-visible,
   visibility: visible !important;
 }
 
-/* =====================================================================
-   MODERN LEAN ASTHRAM BLOCKS (thrasos-derived tactile cards & frosted pill inputs)
-   ===================================================================== */
+/* Asthram block surfaces and field styling */
 
-.blocklyDraggable:not(.blocklyDragging) > .blocklyPath {
-  stroke: rgba(15, 23, 42, 0.16);
-  stroke-width: 1.25px;
-  filter: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.14));
-  transition: filter 0.15s ease;
+.asthram-renderer .blocklyDraggable:not(.blocklyDragging) > .blocklyPath {
+  shape-rendering: geometricPrecision;
+  transition: opacity 0.14s ease;
 }
 
-.blocklyDraggable:not(.blocklyDragging):hover > .blocklyPath {
-  filter: drop-shadow(0 5px 10px rgba(15, 23, 42, 0.18));
+.asthram-renderer .blocklyPathLight {
+  stroke-width: 1px;
+  stroke-opacity: 0.78;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
-.blocklySelected > .blocklyPath {
+.asthram-renderer .blocklyPathDark {
+  shape-rendering: geometricPrecision;
+  opacity: 0.94;
+}
+
+.asthram-renderer .blocklyDragging > .blocklyPath {
+  filter: drop-shadow(0 8px 18px rgba(15, 23, 42, 0.24));
+}
+
+.asthram-renderer .blocklySelected > .blocklyPath {
   stroke: #ffffff !important;
-  stroke-width: 2.2px !important;
-  filter: drop-shadow(0 0 0 2px rgba(77, 124, 232, 0.72)) drop-shadow(0 6px 14px rgba(77, 124, 232, 0.28)) !important;
+  stroke-width: 2px !important;
+  filter: drop-shadow(0 0 0 2px rgba(77, 124, 232, 0.78)) !important;
 }
 
-.blocklyRendererasthram .blocklyFieldRect,
-.blocklyRendererasthram .blocklyEditableText > rect {
-  fill: rgba(255, 255, 255, 0.94) !important;
-  stroke: rgba(15, 23, 42, 0.13) !important;
+.asthram-renderer .blocklyFieldRect,
+.asthram-renderer .blocklyEditableText > rect {
+  fill: rgba(255, 255, 255, 0.92) !important;
+  stroke: rgba(15, 23, 42, 0.18) !important;
   stroke-width: 1px !important;
-  rx: 8px !important;
-  ry: 8px !important;
+  rx: 4px !important;
+  ry: 4px !important;
 }
 
-.blocklyRendererasthram .blocklyEditableField .blocklyText,
-.blocklyRendererasthram .blocklyFieldDropdown .blocklyText,
-.blocklyRendererasthram .blocklyEditableText > text {
+.asthram-renderer .blocklyEditableField .blocklyText,
+.asthram-renderer .blocklyFieldDropdown .blocklyText,
+.asthram-renderer .blocklyEditableText > text,
+.asthram-renderer .blocklyDropdownText {
   fill: #0F172A !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
 }
 
-.blocklyRendererasthram .blocklyDropdownText + text {
+.asthram-renderer .blocklyDropdownText + text {
   fill: #334155 !important;
 }
 
-[data-theme="dark"] .blocklyDraggable:not(.blocklyDragging) > .blocklyPath {
-  stroke: rgba(255, 255, 255, 0.16);
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.42));
+[data-theme="dark"] .asthram-renderer .blocklyPathLight {
+  stroke-opacity: 0.64;
 }
 
-[data-theme="dark"] .blocklyRendererasthram .blocklyFieldRect,
-[data-theme="dark"] .blocklyRendererasthram .blocklyEditableText > rect {
+[data-theme="dark"] .asthram-renderer .blocklyFieldRect,
+[data-theme="dark"] .asthram-renderer .blocklyEditableText > rect {
   fill: rgba(248, 250, 252, 0.92) !important;
-  stroke: rgba(15, 23, 42, 0.22) !important;
+  stroke: rgba(15, 23, 42, 0.24) !important;
 }
 
-/* =====================================================================
-   COMPACT CORNER DOCK (Subtle Twin Bay under Bag & Trash SVGs)
-   ===================================================================== */
-
-/* =====================================================================
-   VIEWPORT-LOCKED CORNER DOCK (Fixed Backdrop under Bag & Trash SVGs)
-   ===================================================================== */
+/* Viewport-locked corner dock under Bag and Trash SVGs */
 
 .corner-controls-dock {
   position: absolute;
@@ -557,10 +469,10 @@ input#toolbox-search-input:focus-visible,
   bottom: 12px;
   width: 148px;
   height: 86px;
-  border-radius: 18px;
-  background: transparent;
-  border: 1.5px solid var(--border-strong, #CBD5E1);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 8px 24px rgba(15, 23, 42, 0.1);
+  border-radius: 16px;
+  background: color-mix(in oklab, var(--glass-surface-strong, #FFFFFF) 45%, transparent);
+  border: 1px solid var(--border-subtle, #CBD5E1);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
   pointer-events: none;
   z-index: 18;
   display: grid;
@@ -577,17 +489,16 @@ input#toolbox-search-input:focus-visible,
   bottom: 14px;
   left: 50%;
   width: 1px;
-  background: var(--border-subtle, rgba(148, 163, 184, 0.32));
+  background: var(--border-subtle, rgba(148, 163, 184, 0.25));
 }
 
 .corner-dock-label {
   text-align: center;
   font-family: var(--font-sans, sans-serif);
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
-  color: var(--text, #1E293B);
+  font-size: 0.65rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--muted-text, #64748B);
   user-select: none;
 }
 
@@ -600,9 +511,7 @@ input#toolbox-search-input:focus-visible,
   }
 }
 
-/* =====================================================================
-   WORKSPACE FLOATING CONTROLS (Zoom +, -, Reset & Trashcan)
-   ===================================================================== */
+/* Workspace floating zoom and trash controls */
 
 /* Note: never apply CSS transform to SVG <g> controls (.blocklyZoom, .blocklyTrash, .blocklyBackpackContainer)
    because CSS transform overrides Blockly's SVG transform="translate(x, y)" attribute and causes hover jitter. */
@@ -655,9 +564,7 @@ input#toolbox-search-input:focus-visible,
   filter: drop-shadow(0 2px 8px rgba(15, 23, 42, 0.14));
 }
 
-/* =====================================================================
-   MODERN GLASS HORIZON OVERRIDES FOR FLYOUT BUTTONS, MENUS, DROPDOWNS & TOOLTIPS
-   ===================================================================== */
+/* Overrides for flyout buttons, menus, dropdowns, and tooltips */
 
 .blocklyFlyout .blocklyFlyoutButtonShadow {
   display: none !important;
@@ -803,15 +710,36 @@ input#toolbox-search-input:focus-visible,
 }
 
 /* Inline Block Input Editor */
+.blocklyWidgetDiv:has(.blocklyHtmlInput) {
+  overflow: visible !important;
+  z-index: 95 !important;
+}
+
 .blocklyWidgetDiv .blocklyHtmlInput {
-  border-radius: 8px !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-width: 54px !important;
+  min-height: 28px !important;
+  margin: 0 !important;
+  border-radius: 6px !important;
   border: 2px solid var(--primary-500, #3B5BDB) !important;
-  background: var(--surface-1, #FFFFFF) !important;
-  color: var(--text, #132033) !important;
+  outline: none !important;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  caret-color: #3B5BDB !important;
   font-family: var(--font-mono, monospace) !important;
-  font-weight: 600 !important;
-  padding: 2px 6px !important;
-  box-shadow: 0 4px 12px rgba(59, 91, 219, 0.18) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  line-height: 1.25 !important;
+  padding: 3px 8px !important;
+  text-align: center !important;
+  box-shadow: 0 0 0 3px rgba(59, 91, 219, 0.24), 0 6px 16px rgba(15, 23, 42, 0.16) !important;
+}
+
+.blocklyWidgetDiv .blocklyHtmlInput::selection {
+  background: rgba(59, 91, 219, 0.24) !important;
+  color: #0F172A !important;
 }
 
 /* Block Hover Tooltip */
@@ -847,9 +775,25 @@ input#toolbox-search-input:focus-visible,
 }
 
 [data-theme="dark"] .blocklyWidgetDiv .blocklyHtmlInput {
-  background: #1B273D !important;
-  color: #F1F5F9 !important;
-  border-color: #6B84F2 !important;
+  background: #141C2B !important;
+  color: #F8FAFC !important;
+  caret-color: #8EA4FF !important;
+  border-color: #7B96FF !important;
+  box-shadow: 0 0 0 3px rgba(123, 150, 255, 0.28), 0 8px 20px rgba(0, 0, 0, 0.45) !important;
+}
+
+[data-theme="dark"] .blocklyWidgetDiv .blocklyHtmlInput::selection {
+  background: rgba(123, 150, 255, 0.36) !important;
+  color: #FFFFFF !important;
+}
+
+@media (max-width: 720px) {
+  .blocklyToolboxDiv,
+  .blocklyToolbox {
+    top: 94px !important;
+    left: 8px !important;
+    bottom: 112px !important;
+  }
 }
 
 

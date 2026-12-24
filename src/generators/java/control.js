@@ -39,37 +39,6 @@ javaGenerator.forBlock['java_break_continue'] = function (block, generator) {
     return `${action}\n`;
 };
 
-// Additional loop control blocks
-javaGenerator.forBlock['control_for_indexed'] = function (block, generator) {
-    const varName = block.getFieldValue('VAR') || 'i';
-    const list = getValue(generator, block, Order.NONE, 'LIST', 'ITER', 'VALUE') || 'new Object[]{}';
-    const branch = getStatement(generator, block, 'DO', 'STACK', 'BODY');
-    return `for (int ${varName} = 0; ${varName} < ${list}.length; ${varName}++) {\n${branch}}\n`;
-};
-
-javaGenerator.forBlock['control_for_zip'] = function (block, generator) {
-    const branch = getStatement(generator, block, 'DO', 'STACK', 'BODY');
-    return `// Zip iteration\nfor (int i = 0; i < 10; i++) {\n${branch}}\n`;
-};
-
-javaGenerator.forBlock['control_try_except'] = function (block, generator) {
-    const tryBlock = getStatement(generator, block, 'TRY', 'DO', 'STACK', 'BODY');
-    const catchBlock = getStatement(generator, block, 'EXCEPT', 'CATCH', 'HANDLER');
-    return `try {\n${tryBlock}} catch (Exception e) {\n${catchBlock}}\n`;
-};
-
-javaGenerator.forBlock['control_try_except_finally'] = function (block, generator) {
-    const tryBlock = getStatement(generator, block, 'TRY', 'DO', 'STACK', 'BODY');
-    const catchBlock = getStatement(generator, block, 'EXCEPT', 'CATCH', 'HANDLER');
-    const finallyBlock = getStatement(generator, block, 'FINALLY');
-    return `try {\n${tryBlock}} catch (Exception e) {\n${catchBlock}} finally {\n${finallyBlock}}\n`;
-};
-
-javaGenerator.forBlock['control_raise_exception'] = function (block, generator) {
-    const msg = getValue(generator, block, Order.NONE, 'EXC', 'MSG', 'VALUE') || '"Error"';
-    return `throw new RuntimeException(${msg});\n`;
-};
-
 // If/Else block (generic if_block)
 javaGenerator.forBlock['if_block'] = function (block, generator) {
     let code = '';
@@ -92,26 +61,6 @@ javaGenerator.forBlock['if_block'] = function (block, generator) {
     }
 
     return code + '\n';
-};
-
-// Match/Switch statement
-javaGenerator.forBlock['control_match'] = function (block, generator) {
-    const value = getValue(generator, block, Order.NONE, 'VALUE', 'EXPR', 'VAR') || '0';
-    let code = `switch (${value}) {\n`;
-
-    for (let i = 0; i < (block.caseCount_ || 0); i++) {
-        const caseValue = getValue(generator, block, Order.NONE, 'CASE' + i, 'VAL' + i) || '0';
-        const caseCode = getStatement(generator, block, 'DO' + i, 'STACK' + i);
-        code += `    case ${caseValue}:\n${generator.prefixLines(caseCode, '        ')}        break;\n`;
-    }
-
-    if (block.defaultCount_) {
-        const defaultCode = getStatement(generator, block, 'DEFAULT', 'ELSE');
-        code += `    default:\n${generator.prefixLines(defaultCode, '        ')}        break;\n`;
-    }
-
-    code += '}\n';
-    return code;
 };
 
 // Conditional expression (control_condition_expr)
@@ -140,18 +89,6 @@ javaGenerator.forBlock['control_condition_expr'] = function (block, generator) {
     return [`${a}${op}${b}`, Order.RELATIONAL];
 };
 
-// Logical combine (control_logical_combine)
-javaGenerator.forBlock['control_logical_combine'] = function (block, generator) {
-    const opKey = block.getFieldValue('LOGICAL_OP') || block.getFieldValue('OP');
-    const left = getValue(generator, block, Order.LOGICAL_AND, 'LEFT', 'ITEM0', 'A', 'VALUE') || 'false';
-    if (opKey === 'NOT') {
-        return [`!(${left})`, Order.LOGICAL_NOT];
-    }
-    const right = getValue(generator, block, Order.LOGICAL_AND, 'RIGHT', 'ITEM1', 'B') || 'false';
-    const op = opKey === 'OR' ? ' || ' : ' && ';
-    return [`(${left}${op}${right})`, Order.LOGICAL_AND];
-};
-
 // If main (public static void main)
 javaGenerator.forBlock['control_if_main'] = function (block, generator) {
     const branch = getStatement(generator, block, 'DO', 'STACK', 'BODY');
@@ -161,13 +98,6 @@ javaGenerator.forBlock['control_if_main'] = function (block, generator) {
 // Pass/No-op
 javaGenerator.forBlock['control_pass_simple'] = function (block, generator) {
     return '// No operation\n';
-};
-
-// If truthy check (control_if_truthy)
-javaGenerator.forBlock['control_if_truthy'] = function (block, generator) {
-    const value = getValue(generator, block, Order.NONE, 'EXPR', 'VALUE', 'VAL') || 'false';
-    const branch = getStatement(generator, block, 'DO', 'STACK', 'BODY');
-    return `if (${value}) {\n${branch}}\n`;
 };
 
 export { javaGenerator };

@@ -10,7 +10,7 @@ import {
 } from '../toolbox/suites.js';
 import { getToolboxThemesFromCss, resolveCategoryStudioColor } from './toolboxTheme.js';
 import { STUDIO_STYLE_HEX, resolveCategorySpec } from './categoryPalette.js';
-import { adjustColor } from '../utils/colorUtils.js';
+import { mixHexColors } from '../utils/colorUtils.js';
 
 function getVar(name, fallback) {
   if (typeof window === 'undefined' || !document?.documentElement) return fallback;
@@ -22,8 +22,10 @@ function makeBlockTrio(primaryHex) {
   const safeHex = typeof primaryHex === 'string' && primaryHex.startsWith('#') ? primaryHex : '#4D7CE8';
   return {
     colourPrimary: safeHex,
-    colourSecondary: adjustColor(safeHex, { lightness: -9 }),
-    colourTertiary: adjustColor(safeHex, { lightness: -18 }),
+    // Lighter soft inlay tone for docked shadow tiles
+    colourSecondary: mixHexColors(safeHex, '#FFFFFF', 0.22),
+    // Crisp top-left specular bevel highlight edge
+    colourTertiary: mixHexColors(safeHex, '#FFFFFF', 0.36),
   };
 }
 

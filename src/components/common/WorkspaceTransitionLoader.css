@@ -1,6 +1,4 @@
-/* ==========================================================================
-   NON-BLOCKING STUDIO LANGUAGE TRANSITION PILL
-   ========================================================================== */
+/* Non-blocking studio language transition badge */
 
 .workspace-transition-pill {
   position: fixed;
@@ -12,13 +10,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  border-radius: 999px;
-  background: var(--glass-surface-strong, rgba(255, 255, 255, 0.94));
-  border: 1px solid color-mix(in oklab, var(--lang-primary, #3B5BDB) 35%, var(--border-subtle, #dce3ef));
-  box-shadow: var(--shadow-float, 0 10px 26px rgba(17, 20, 28, 0.14));
-  backdrop-filter: blur(14px) saturate(1.25);
-  -webkit-backdrop-filter: blur(14px) saturate(1.25);
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: var(--surface-1, #ffffff);
+  border: 1px solid color-mix(in oklab, var(--lang-primary, #3B5BDB) 32%, var(--border-subtle, #dce3ef));
+  box-shadow: var(--shadow-1, 0 8px 20px rgba(17, 20, 28, 0.12));
   color: var(--text, #161822);
 }
 
@@ -32,28 +28,4 @@
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: -0.01em;
-}
-
-.transition-pill-pulse {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--lang-primary, #3B5BDB);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .transition-pill-pulse {
-    animation: studioPillPulse 0.85s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes studioPillPulse {
-  from {
-    opacity: 0.4;
-    transform: scale(0.85);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1.15);
-  }
 }

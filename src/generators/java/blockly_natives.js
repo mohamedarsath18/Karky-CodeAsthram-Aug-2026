@@ -1,7 +1,7 @@
 import { javaGenerator } from '../java.js';
 import { Order } from 'blockly/javascript';
 
-// ==================== CONTROL FLOW BLOCKS ====================
+// Control flow blocks
 
 // Standard if block (Blockly built-in)
 javaGenerator.forBlock['controls_if'] = function (block, generator) {
@@ -52,7 +52,7 @@ javaGenerator.forBlock['control_switch'] = function (block, generator) {
     return code;
 };
 
-// ==================== TEXT BLOCKS ====================
+// Text blocks
 
 // Text create/join (multiple inputs)
 javaGenerator.forBlock['text_create_join_container'] = function (block, generator) {
@@ -63,7 +63,7 @@ javaGenerator.forBlock['text_create_join_item'] = function (block, generator) {
     return null; // Helper block, no code generation
 };
 
-// ==================== LIST BLOCKS ====================
+// List blocks
 
 // List create (Blockly's mutator-based)
 javaGenerator.forBlock['lists_create_with_container'] = function (block, generator) {
@@ -181,7 +181,7 @@ javaGenerator.forBlock['lists_range'] = function (block, generator) {
     return [code, Order.FUNCTION_CALL];
 };
 
-// ==================== BOOLEAN BLOCKS ====================
+// Boolean blocks
 
 javaGenerator.forBlock['logic_boolean'] = function (block, generator) {
     const value = block.getFieldValue('BOOL') === 'TRUE' ? 'true' : 'false';
@@ -197,9 +197,26 @@ javaGenerator.forBlock['logic_compare'] = function (block, generator) {
         'GT': ' > ',
         'GTE': ' >= '
     };
-    const operator = OPERATORS[block.getFieldValue('OP')];
+    const opKey = block.getFieldValue('OP') || 'EQ';
+    const operator = OPERATORS[opKey] || ' == ';
     const a = generator.valueToCode(block, 'A', Order.RELATIONAL) || '0';
     const b = generator.valueToCode(block, 'B', Order.RELATIONAL) || '0';
+    if (opKey === 'EQ' || opKey === 'NEQ') {
+        const aType = generator.javaTypeInfo_?.varTypes?.get(a.trim());
+        const bType = generator.javaTypeInfo_?.varTypes?.get(b.trim());
+        const looksStringOrObj =
+            /^"[\s\S]*"$/.test(a.trim()) ||
+            /^"[\s\S]*"$/.test(b.trim()) ||
+            aType === 'String' ||
+            bType === 'String' ||
+            aType === 'Object' ||
+            bType === 'Object';
+        if (looksStringOrObj) {
+            generator.addImport?.('java.util.Objects');
+            const eqExpr = `Objects.equals(${a}, ${b})`;
+            return [opKey === 'NEQ' ? `!${eqExpr}` : eqExpr, Order.FUNCTION_CALL];
+        }
+    }
     return [a + operator + b, Order.RELATIONAL];
 };
 
@@ -215,7 +232,7 @@ javaGenerator.forBlock['logic_negate'] = function (block, generator) {
     return ['!' + value, Order.LOGICAL_NOT];
 };
 
-// ==================== MATH BLOCKS ====================
+// Math blocks
 
 javaGenerator.forBlock['math_number'] = function (block, generator) {
     const number = parseFloat(block.getFieldValue('NUM'));
@@ -274,48 +291,7 @@ javaGenerator.forBlock['logic_ternary'] = function (block, generator) {
     return [`(${condition}) ? ${thenCode} : ${elseCode}`, Order.CONDITIONAL];
 };
 
-// ==================== LOOP BLOCKS ====================
-
-javaGenerator.forBlock['controls_repeat_ext'] = function (block, generator) {
-    const repeats = generator.valueToCode(block, 'TIMES', Order.NONE) || '0';
-    const branch = generator.statementToCode(block, 'DO');
-    return `for (int i = 0; i < ${repeats}; i++) {\n${branch}}\n`;
-};
-
-javaGenerator.forBlock['controls_whileUntil'] = function (block, generator) {
-    const until = block.getFieldValue('MODE') === 'UNTIL';
-    let argument0 = generator.valueToCode(block, 'BOOL', Order.NONE) || 'false';
-    if (until) {
-        argument0 = '!' + argument0;
-    }
-    const branch = generator.statementToCode(block, 'DO');
-    return `while (${argument0}) {\n${branch}}\n`;
-};
-
-javaGenerator.forBlock['controls_for'] = function (block, generator) {
-    const varId = block.getFieldValue('VAR');
-    const variable0 = generator.getVariableName ? generator.getVariableName(varId) : (block.getField('VAR') ? block.getField('VAR').getText() : (varId || 'i'));
-    const argument0 = generator.valueToCode(block, 'FROM', Order.ASSIGNMENT) || '0';
-    const argument1 = generator.valueToCode(block, 'TO', Order.ASSIGNMENT) || '0';
-    const increment = generator.valueToCode(block, 'BY', Order.ASSIGNMENT) || '1';
-    const branch = generator.statementToCode(block, 'DO');
-    return `for (int ${variable0} = ${argument0}; ${variable0} <= ${argument1}; ${variable0} += ${increment}) {\n${branch}}\n`;
-};
-
-javaGenerator.forBlock['controls_forEach'] = function (block, generator) {
-    const varId = block.getFieldValue('VAR');
-    const variable0 = generator.getVariableName ? generator.getVariableName(varId) : (block.getField('VAR') ? block.getField('VAR').getText() : (varId || 'item'));
-    const argument0 = generator.valueToCode(block, 'LIST', Order.ASSIGNMENT) || 'new ArrayList<>()';
-    const branch = generator.statementToCode(block, 'DO');
-    return `for (var ${variable0} : ${argument0}) {\n${branch}}\n`;
-};
-
-javaGenerator.forBlock['controls_flow_statements'] = function (block, generator) {
-    const action = block.getFieldValue('FLOW');
-    return action === 'BREAK' ? 'break;\n' : 'continue;\n';
-};
-
-// ==================== PROCEDURES BLOCKS ====================
+// Procedure blocks
 
 function inferJavaType(exprCode, rawBlock = null) {
     const t = String(exprCode || '').trim();
@@ -340,27 +316,45 @@ function resolveProcArgs(block) {
 
 javaGenerator.forBlock['procedures_defnoreturn'] = function (block, generator) {
     const funcName = block.getFieldValue('NAME') || 'myFunction';
-    const branch = generator.statementToCode(block, 'STACK');
-    const args = [];
     const variables = resolveProcArgs(block);
+    const paramTypes = generator.javaTypeInfo_?.procParamTypes?.get(funcName) || [];
+    const args = [];
     for (let i = 0; i < variables.length; i++) {
-        args[i] = 'double ' + variables[i];
+        const pType = paramTypes[i] && paramTypes[i] !== 'int' ? paramTypes[i] : (paramTypes[i] === 'int' ? 'double' : 'double');
+        args[i] = pType + ' ' + variables[i];
+    }
+    generator.pushJavaScope?.(variables);
+    let branch = '';
+    try {
+        branch = generator.statementToCode(block, 'STACK');
+    } finally {
+        generator.popJavaScope?.();
     }
     return `public static void ${funcName}(${args.join(', ')}) {\n${branch}}\n`;
 };
 
 javaGenerator.forBlock['procedures_defreturn'] = function (block, generator) {
     const funcName = block.getFieldValue('NAME') || 'myFunction';
-    const branch = generator.statementToCode(block, 'STACK');
-    const returnValue = generator.valueToCode(block, 'RETURN', Order.NONE) || '';
-    const retBlock = block.getInputTargetBlock?.('RETURN') || null;
+    const variables = resolveProcArgs(block);
+    const paramTypes = generator.javaTypeInfo_?.procParamTypes?.get(funcName) || [];
+    const args = [];
+    for (let i = 0; i < variables.length; i++) {
+        const pType = paramTypes[i] && paramTypes[i] !== 'int' ? paramTypes[i] : 'double';
+        args[i] = pType + ' ' + variables[i];
+    }
+    generator.pushJavaScope?.(variables);
+    let branch = '';
+    let returnValue = '';
+    let retBlock = null;
+    try {
+        branch = generator.statementToCode(block, 'STACK');
+        returnValue = generator.valueToCode(block, 'RETURN', Order.NONE) || '';
+        retBlock = block.getInputTargetBlock?.('RETURN') || null;
+    } finally {
+        generator.popJavaScope?.();
+    }
     const returnType = returnValue ? inferJavaType(returnValue, retBlock) : 'void';
     const returnStr = returnValue ? `    return ${returnValue};\n` : '';
-    const args = [];
-    const variables = resolveProcArgs(block);
-    for (let i = 0; i < variables.length; i++) {
-        args[i] = 'double ' + variables[i];
-    }
     return `public static ${returnType} ${funcName}(${args.join(', ')}) {\n${branch}${returnStr}}\n`;
 };
 

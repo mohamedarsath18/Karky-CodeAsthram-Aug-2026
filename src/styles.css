@@ -53,6 +53,14 @@
   outline-offset: 2px;
 }
 
+:where(a[href], button:not(:disabled), summary, select:not(:disabled), input[type="checkbox"]:not(:disabled), input[type="radio"]:not(:disabled), [role="button"]:not([aria-disabled="true"]), [role="tab"]) {
+  cursor: pointer;
+}
+
+:where(button:disabled, select:disabled, input:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+}
+
 /* === General Layout === */
 html, body {
   margin: 0;
@@ -221,6 +229,23 @@ a:hover { color: var(--accent-500); text-decoration: underline; }
   .main-layout.in-challenge .workspace-bottom-rail {
     left: 12px;
     justify-content: center;
+  }
+}
+
+@media (max-width: 720px) {
+  .workspace-bottom-rail,
+  .main-layout.toolbox-collapsed .workspace-bottom-rail,
+  .main-layout.in-challenge .workspace-bottom-rail {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    gap: 6px;
+    justify-content: center;
+  }
+  .blockly-ws-search,
+  .main-layout.code-panel-open .blockly-ws-search {
+    top: 94px !important;
+    right: 8px !important;
   }
 }
 
@@ -395,9 +420,7 @@ a:hover { color: var(--accent-500); text-decoration: underline; }
   }
 }
 
-/* ==========================================================================
-   NATIVE TOP-LAYER DIALOGS & DEVELOPER EXECUTION TERMINAL
-   ========================================================================== */
+/* Native top-layer dialogs and execution console */
 
 dialog.native-modal-dialog {
   padding: 0;
@@ -485,9 +508,7 @@ dialog.native-modal-dialog[open] {
 dialog.native-modal-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgba(8, 13, 25, 0.86);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(8, 13, 25, 0.78);
   transition: background-color 0.2s ease-out, display 0.2s, overlay 0.2s;
   transition-behavior: allow-discrete;
 }
@@ -538,13 +559,7 @@ dialog.native-modal-dialog[open]::backdrop {
   justify-content: space-between;
   align-items: center;
   padding: 12px 18px;
-  background:
-    repeating-linear-gradient(
-      -35deg,
-      color-mix(in oklab, var(--lang-prism-a, #608DF2) 8%, transparent) 0 12px,
-      transparent 12px 24px
-    ),
-    rgba(255, 255, 255, 0.04);
+  background: rgba(255, 255, 255, 0.03);
   border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 }
 
@@ -641,17 +656,6 @@ dialog.native-modal-dialog[open]::backdrop {
   height: 6px;
   border-radius: 50%;
   background: #7DA3F8;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .pulse-dot {
-    animation: pulse 1.2s infinite ease-in-out;
-  }
-}
-
-@keyframes pulse {
-  0%, 100% { opacity: 0.35; transform: scale(0.85); }
-  50% { opacity: 1; transform: scale(1.2); }
 }
 
 .terminal-action-btn {
@@ -989,14 +993,10 @@ dialog.native-modal-dialog[open]::backdrop {
 /* === Confirmation & Shortcuts Dialogs === */
 .confirm-dialog-modal,
 .shortcuts-dialog-modal {
-  background:
-    radial-gradient(circle at 95% 0%, color-mix(in oklab, var(--lang-prism-a, #4D7CE8) 10%, transparent), transparent 46%),
-    var(--glass-surface-strong, #ffffff);
+  background: var(--surface-1, #ffffff);
   color: var(--text, #132033);
   border: 1px solid var(--border-strong, #CFD8E6);
-  box-shadow: var(--shadow-float, var(--shadow-lg));
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--shadow-lg);
   width: min(440px, calc(100vw - 32px));
   padding: 22px 24px !important;
   box-sizing: border-box;
@@ -1116,102 +1116,42 @@ dialog.native-modal-dialog[open]::backdrop {
   color: var(--text, #132033);
 }
 
-/* === Empty-Canvas Quick Start Onboarding === */
+/* === Empty-Canvas Quiet Starter Hint === */
 .workspace-onboarding-card {
   position: absolute;
   top: 50%;
-  left: calc(50% + 126px);
+  left: calc(50% + 112px);
   transform: translate(-50%, -50%);
-  width: min(376px, calc(100vw - 310px));
-  background: var(--glass-surface-strong, #ffffff);
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  padding: 19px 21px;
-  box-shadow: var(--shadow-float, var(--shadow-lg));
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  width: min(360px, calc(100vw - 300px));
+  background: var(--surface-1, #ffffff);
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+  border-radius: 14px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow-1);
   overflow: hidden;
-  z-index: 30;
-  transition: left 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease, visibility 0.18s ease;
+  z-index: 25;
+  transition: opacity 0.16s ease, visibility 0.16s ease;
 }
 
 .main-layout.toolbox-collapsed .workspace-onboarding-card {
   left: 50%;
-  width: min(376px, calc(100vw - 48px));
+  width: min(360px, calc(100vw - 48px));
 }
 
-.main-layout.flyout-open:not(.toolbox-collapsed) .workspace-onboarding-card {
-  left: calc(50% + 220px);
-}
-
-.main-layout.code-panel-open.toolbox-visible .workspace-onboarding-card {
-  left: calc(124px + (100% - var(--panel-width, 488px) - 24px) * 0.5);
-  width: min(352px, calc(100% - 296px - var(--panel-width, 488px)));
-}
-
-.main-layout.code-panel-open.toolbox-collapsed .workspace-onboarding-card {
-  left: calc((100% - var(--panel-width, 488px) - 24px) * 0.5);
-  width: min(376px, calc(100% - var(--panel-width, 488px) - 56px));
-}
-
-.main-layout.flyout-open.code-panel-open .workspace-onboarding-card {
+.main-layout.code-panel-open .workspace-onboarding-card,
+.main-layout.flyout-open .workspace-onboarding-card {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  width: min(340px, calc(100% - var(--panel-width, 488px) - 56px));
 }
 
-@media (max-width: 1180px) {
-  .main-layout.flyout-open .workspace-onboarding-card,
-  .main-layout.toolbox-visible.code-panel-open .workspace-onboarding-card {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-  }
-}
-
-.workspace-onboarding-card::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 2px;
-  background: var(--primary-500, #3B5BDB);
-  pointer-events: none;
-}
-
-.onboarding-header {
+.onboarding-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 12px;
-}
-
-.onboarding-badge-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.onboarding-emblem {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 9px;
-  background: color-mix(in oklab, var(--lang-prism-a, #4D7CE8) 10%, var(--surface-2, #EEF1F8));
-  border: 1px solid color-mix(in oklab, var(--lang-prism-a, #4D7CE8) 24%, transparent);
-}
-
-.onboarding-pill {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--lang-prism-a, #4D7CE8) 14%, transparent);
-  color: var(--primary-600);
+  gap: 10px;
+  margin-bottom: 10px;
 }
 
 .onboarding-dismiss-btn {
@@ -1226,6 +1166,7 @@ dialog.native-modal-dialog[open]::backdrop {
   justify-content: center;
   color: var(--muted-text);
   cursor: pointer;
+  flex-shrink: 0;
 }
 
 .onboarding-dismiss-btn:hover {
@@ -1233,18 +1174,12 @@ dialog.native-modal-dialog[open]::backdrop {
   color: var(--text);
 }
 
-.onboarding-title {
-  margin: 0 0 6px;
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
 .onboarding-desc {
-  margin: 0 0 14px;
-  font-size: 0.84rem;
+  margin: 0;
+  font-size: 0.85rem;
+  font-weight: 500;
   color: var(--muted-text);
-  line-height: 1.5;
+  line-height: 1.45;
 }
 
 .onboarding-actions {
@@ -1254,38 +1189,26 @@ dialog.native-modal-dialog[open]::backdrop {
 }
 
 .onboarding-btn {
-  flex: 1 1 130px;
+  flex: 1 1 120px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: max(36px, var(--target-size, 24px));
-  padding: 7px 12px;
-  border-radius: 8px;
-  font-size: 0.82rem;
+  min-height: max(34px, var(--target-size, 24px));
+  padding: 6px 11px;
+  border-radius: 9px;
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
-  border: 1px solid transparent;
-  transition: background-color 0.15s ease;
-}
-
-.onboarding-btn.primary {
-  background: var(--primary-500, #4D7CE8);
-  color: #FFFFFF;
-}
-
-.onboarding-btn.primary:hover {
-  background: var(--primary-600, #3A66CE);
-}
-
-.onboarding-btn.secondary {
-  background: var(--surface-2, #EEF1F8);
+  border: 1px solid var(--border-subtle, #CFD8E6);
+  background: var(--surface-1, #ffffff);
   color: var(--text, #132033);
-  border-color: var(--border-strong, #CFD8E6);
+  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.onboarding-btn.secondary:hover {
-  background: var(--border-subtle, #E1E6F0);
+.onboarding-btn:hover {
+  background: var(--surface-2, #EEF1F8);
+  border-color: var(--border-strong, #CBD5E1);
 }
 
 /* === Code-to-Block Trace Highlight === */
@@ -1409,15 +1332,13 @@ dialog.blockly-modern-dialog {
 }
 
 .blockly-dialog-btn.primary {
-  background: linear-gradient(135deg, #3B5BDB, #314EC2);
+  background: #3B5BDB;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(59, 91, 219, 0.28);
 }
 
 .blockly-dialog-btn.danger {
-  background: linear-gradient(135deg, #E03131, #C92A2A);
+  background: #C92A2A;
   color: #FFFFFF;
-  box-shadow: 0 4px 12px rgba(224, 49, 49, 0.26);
 }
 
 @media (hover: hover) {

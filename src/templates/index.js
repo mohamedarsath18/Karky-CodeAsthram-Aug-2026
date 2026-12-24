@@ -19,9 +19,7 @@ import PROJECT18_WEATHER_DETECTIVES_XML from './project18_weather_detectives.xml
 import PROJECT19_FESTIVAL_DISCOUNT_XML from './project19_festival_discount.xml?raw';
 import PROJECT20_SMART_CITY_ALERT_XML from './project20_smart_city_alert.xml?raw';
 
-// =====================================================================
-// JAVASCRIPT TEMPLATES (20 Comprehensive Templates across all levels)
-// =====================================================================
+// JavaScript templates (20 starter projects)
 
 const JS_COUNTER_THRESHOLD_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="js_var_let" x="30" y="30">
@@ -174,7 +172,7 @@ const JS_SIMPLE_CALCULATOR_XML = `<xml xmlns="https://developers.google.com/bloc
       <block type="js_var_const">
         <field name="VAR">finalBill</field>
         <value name="VALUE">
-          <block type="js_function_call">
+          <block type="js_function_call_expr">
             <field name="NAME">calculateTotal</field>
             <value name="ARGS"><block type="text"><field name="TEXT">25, 4, 10</field></block></value>
           </block>
@@ -215,7 +213,7 @@ const JS_TEMP_CONVERTER_XML = `<xml xmlns="https://developers.google.com/blockly
         <next>
           <block type="js_console_log">
             <value name="TEXT">
-              <block type="js_function_call">
+              <block type="js_function_call_expr">
                 <field name="NAME">celsiusToFahrenheit</field>
                 <value name="ARGS"><block type="variables_get"><field name="VAR">tempC</field></block></value>
               </block>
@@ -357,14 +355,14 @@ const JS_WORD_FREQUENCY_XML = `<xml xmlns="https://developers.google.com/blockly
     <field name="VAR">wordMap</field>
     <value name="VALUE"><block type="js_map_create"></block></value>
     <next>
-      <block type="js_map_set_get">
-        <field name="ACTION">SET</field>
+      <block type="js_map_mutate">
+        <field name="ACTION">set</field>
         <value name="MAP"><block type="variables_get"><field name="VAR">wordMap</field></block></value>
         <value name="KEY"><block type="text"><field name="TEXT">apple</field></block></value>
         <value name="VAL"><block type="math_number"><field name="NUM">3</field></block></value>
         <next>
-          <block type="js_map_set_get">
-            <field name="ACTION">SET</field>
+          <block type="js_map_mutate">
+            <field name="ACTION">set</field>
             <value name="MAP"><block type="variables_get"><field name="VAR">wordMap</field></block></value>
             <value name="KEY"><block type="text"><field name="TEXT">banana</field></block></value>
             <value name="VAL"><block type="math_number"><field name="NUM">5</field></block></value>
@@ -372,7 +370,7 @@ const JS_WORD_FREQUENCY_XML = `<xml xmlns="https://developers.google.com/blockly
               <block type="js_console_log">
                 <value name="TEXT">
                   <block type="js_map_set_get">
-                    <field name="ACTION">GET</field>
+                    <field name="ACTION">get</field>
                     <value name="MAP"><block type="variables_get"><field name="VAR">wordMap</field></block></value>
                     <value name="KEY"><block type="text"><field name="TEXT">banana</field></block></value>
                   </block>
@@ -410,7 +408,7 @@ const JS_PALINDROME_CHECKER_XML = `<xml xmlns="https://developers.google.com/blo
     <next>
       <block type="js_console_log">
         <value name="TEXT">
-          <block type="js_function_call">
+          <block type="js_function_call_expr">
             <field name="NAME">isPalindrome</field>
             <value name="ARGS"><block type="text"><field name="TEXT">racecar</field></block></value>
           </block>
@@ -425,13 +423,13 @@ const JS_UNIQUE_TAG_EXTRACTOR_XML = `<xml xmlns="https://developers.google.com/b
     <field name="VAR">tagSet</field>
     <value name="VALUE"><block type="js_set_create"></block></value>
     <next>
-      <block type="js_set_add_has">
-        <field name="ACTION">ADD</field>
+      <block type="js_set_mutate">
+        <field name="ACTION">add</field>
         <value name="SET"><block type="variables_get"><field name="VAR">tagSet</field></block></value>
         <value name="VAL"><block type="text"><field name="TEXT">javascript</field></block></value>
         <next>
-          <block type="js_set_add_has">
-            <field name="ACTION">ADD</field>
+          <block type="js_set_mutate">
+            <field name="ACTION">add</field>
             <value name="SET"><block type="variables_get"><field name="VAR">tagSet</field></block></value>
             <value name="VAL"><block type="text"><field name="TEXT">react</field></block></value>
             <next>
@@ -689,9 +687,7 @@ const JS_EVENT_EMITTER_XML = `<xml xmlns="https://developers.google.com/blockly/
   </block>
 </xml>`;
 
-// =====================================================================
-// JAVA TEMPLATES (20 Comprehensive Templates across all levels)
-// =====================================================================
+// Java templates (20 starter projects)
 
 const JAVA_GRADE_CALCULATOR_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="variables_set" x="30" y="30">
@@ -1044,23 +1040,29 @@ const JAVA_BANK_ACCOUNT_XML = `<xml xmlns="https://developers.google.com/blockly
 </xml>`;
 
 const JAVA_HASHMAP_PHONEBOOK_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="java_hashmap_create" x="30" y="30">
+  <block type="variables_set" x="30" y="30">
     <field name="VAR">contacts</field>
+    <value name="VALUE">
+      <block type="java_hashmap_create">
+        <field name="KEY_TYPE">String</field>
+        <field name="VAL_TYPE">String</field>
+      </block>
+    </value>
     <next>
       <block type="java_hashmap_put">
-        <field name="VAR">contacts</field>
+        <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
         <value name="KEY"><block type="text"><field name="TEXT">Alice</field></block></value>
-        <value name="VAL"><block type="text"><field name="TEXT">+1-555-0199</field></block></value>
+        <value name="VALUE"><block type="text"><field name="TEXT">+1-555-0199</field></block></value>
         <next>
           <block type="java_hashmap_put">
-            <field name="VAR">contacts</field>
+            <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
             <value name="KEY"><block type="text"><field name="TEXT">Bob</field></block></value>
-            <value name="VAL"><block type="text"><field name="TEXT">+1-555-0248</field></block></value>
+            <value name="VALUE"><block type="text"><field name="TEXT">+1-555-0248</field></block></value>
             <next>
               <block type="text_print">
                 <value name="TEXT">
                   <block type="java_hashmap_get">
-                    <field name="VAR">contacts</field>
+                    <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
                     <value name="KEY"><block type="text"><field name="TEXT">Alice</field></block></value>
                   </block>
                 </value>
@@ -1074,15 +1076,20 @@ const JAVA_HASHMAP_PHONEBOOK_XML = `<xml xmlns="https://developers.google.com/bl
 </xml>`;
 
 const JAVA_HASHSET_UNIQUE_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="java_hashset_create" x="30" y="30">
+  <block type="variables_set" x="30" y="30">
     <field name="VAR">uniqueVisitors</field>
+    <value name="VALUE">
+      <block type="java_hashset_create">
+        <field name="TYPE">String</field>
+      </block>
+    </value>
     <next>
       <block type="java_hashset_add">
-        <field name="VAR">uniqueVisitors</field>
+        <value name="SET"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
         <value name="ITEM"><block type="text"><field name="TEXT">user_101</field></block></value>
         <next>
           <block type="java_hashset_add">
-            <field name="VAR">uniqueVisitors</field>
+            <value name="SET"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
             <value name="ITEM"><block type="text"><field name="TEXT">user_102</field></block></value>
             <next>
               <block type="text_print">
@@ -1232,20 +1239,27 @@ const JAVA_SHAPE_POLYMORPHISM_XML = `<xml xmlns="https://developers.google.com/b
 </xml>`;
 
 const JAVA_CUSTOM_STACK_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="java_arraylist_create" x="30" y="30">
+  <block type="variables_set" x="30" y="30">
     <field name="VAR">stack</field>
+    <value name="VALUE">
+      <block type="java_arraylist_create">
+        <field name="TYPE">String</field>
+      </block>
+    </value>
     <next>
       <block type="java_arraylist_add">
-        <field name="VAR">stack</field>
+        <value name="LIST"><block type="variables_get"><field name="VAR">stack</field></block></value>
         <value name="ITEM"><block type="text"><field name="TEXT">First</field></block></value>
         <next>
           <block type="java_arraylist_add">
-            <field name="VAR">stack</field>
+            <value name="LIST"><block type="variables_get"><field name="VAR">stack</field></block></value>
             <value name="ITEM"><block type="text"><field name="TEXT">Second</field></block></value>
             <next>
               <block type="text_print">
                 <value name="TEXT">
-                  <block type="java_arraylist_size"><field name="VAR">stack</field></block>
+                  <block type="java_arraylist_size">
+                    <value name="LIST"><block type="variables_get"><field name="VAR">stack</field></block></value>
+                  </block>
                 </value>
               </block>
             </next>
@@ -1312,9 +1326,7 @@ const JAVA_MATRIX_MULTIPLICATION_XML = `<xml xmlns="https://developers.google.co
   </block>
 </xml>`;
 
-// =====================================================================
-// MASTER TEMPLATES CATALOG BY LANGUAGE
-// =====================================================================
+// Master templates catalog by language
 
 export const PYTHON_TEMPLATES = [
   {

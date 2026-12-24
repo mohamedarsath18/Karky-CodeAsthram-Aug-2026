@@ -290,3 +290,110 @@ test('Create Variable dialog submits on Enter, math_change uses variable_blocks 
     globalThis.requestAnimationFrame = prevRaf;
   }
 });
+
+test('All module block types resolve a theme style and shadow blocks inherit parent sub-color', async () => {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const { JSDOM } = await import('jsdom');
+  const { resolveBlockStyleForType } = await import('../src/themes/blockColorHarmonizer.js');
+  const { AsthramRenderer } = await import('../src/themes/asthramRenderer.js');
+  const { STUDIO_STYLE_HEX } = await import('../src/themes/categoryPalette.js');
+  const { mixHexColors } = await import('../src/utils/colorUtils.js');
+
+  const files = [];
+  const walk = (d) => {
+    for (const f of fs.readdirSync(d)) {
+      const p = path.join(d, f);
+      if (fs.statSync(p).isDirectory()) walk(p);
+      else if (f.endsWith('.js')) files.push(p);
+    }
+  };
+  walk('src/modules');
+
+  const rx = /(?:Blocks\s*\[\s*['"]([^'"]+)['"]|['"]?type['"]?\s*:\s*['"]([a-z0-9_]+)['"])/gi;
+  const unmapped = [];
+  for (const f of files) {
+    const s = fs.readFileSync(f, 'utf8');
+    let m;
+    while ((m = rx.exec(s))) {
+      const t = m[1] || m[2];
+      if (!t.startsWith('field_') && !t.startsWith('input_') && !['shadow', 'block', 'string', 'number', 'boolean', 'colour', 'variable'].includes(t)) {
+        if (!resolveBlockStyleForType(t)) unmapped.push(t);
+      }
+    }
+  }
+  assert.equal(unmapped.length, 0, `Unmapped block types remain: ${unmapped.slice(0, 10).join(', ')}`);
+
+  // Verify AsthramPathObject inherits enclosing non-shadow parent's colourSecondary sub-tone
+  const dom = new JSDOM('<!DOCTYPE html><body><svg xmlns="http://www.w3.org/2000/svg"></svg></body>');
+  const prevDoc = globalThis.document;
+  globalThis.document = dom.window.document;
+  try {
+    const renderer = new AsthramRenderer();
+    const root = dom.window.document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    const mathStyle = {
+      colourPrimary: STUDIO_STYLE_HEX.math_blocks,
+      colourSecondary: mixHexColors(STUDIO_STYLE_HEX.math_blocks, '#FFFFFF', 0.22),
+      colourTertiary: mixHexColors(STUDIO_STYLE_HEX.math_blocks, '#FFFFFF', 0.36),
+    };
+    const stageStyle = {
+      colourPrimary: STUDIO_STYLE_HEX.stage_blocks,
+      colourSecondary: mixHexColors(STUDIO_STYLE_HEX.stage_blocks, '#FFFFFF', 0.22),
+      colourTertiary: mixHexColors(STUDIO_STYLE_HEX.stage_blocks, '#FFFFFF', 0.36),
+    };
+    const pathObj = renderer.makePathObject(root, mathStyle);
+    const parentBlock = {
+      isShadow: () => false,
+      style: stageStyle,
+      getColour: () => stageStyle.colourPrimary,
+    };
+    const shadowBlock = {
+      isShadow: () => true,
+      isEnabled: () => true,
+      getInheritedDisabled: () => false,
+      getParent: () => parentBlock,
+      style: mathStyle,
+    };
+    pathObj.applyColour(shadowBlock);
+    assert.equal(pathObj.svgPath.getAttribute('fill'), stageStyle.colourSecondary);
+  } finally {
+    globalThis.document = prevDoc;
+  }
+});
+
+test('installReadableFieldEditor expands inline Blockly input boxes past tiny single-digit dimensions', async () => {
+  const { JSDOM } = await import('jsdom');
+  const { installReadableFieldEditor } = await import('../src/utils/blocklyDialog.js');
+  const dom = new JSDOM('<!DOCTYPE html><body><div class="blocklyWidgetDiv"><input class="blocklyHtmlInput" value="8"></div></body>');
+  const div = dom.window.document.querySelector('.blocklyWidgetDiv');
+  const input = dom.window.document.querySelector('.blocklyHtmlInput');
+
+  const fakeBlockly = {
+    renderManagement: { finishQueuedRenders: () => Promise.resolve() },
+    WidgetDiv: { getDiv: () => div },
+    FieldTextInput: {
+      prototype: {
+        resizeEditor_() {
+          div.style.width = '19px';
+          div.style.height = '16px';
+          div.style.left = '200px';
+          div.style.top = '150px';
+        },
+        onHtmlInputChange() {},
+      },
+    },
+  };
+
+  assert.equal(installReadableFieldEditor(fakeBlockly), true);
+  const instance = Object.create(fakeBlockly.FieldTextInput.prototype);
+  instance.htmlInput_ = input;
+  instance.workspace_ = { getAbsoluteScale: () => 0.85 };
+  instance.getSourceBlock = () => ({ id: 'b1' });
+
+  instance.resizeEditor_();
+  await new Promise((r) => setTimeout(r, 15));
+
+  assert.ok(parseFloat(div.style.width) >= 54, `Expected >= 54px width, got ${div.style.width}`);
+  assert.ok(parseFloat(div.style.height) >= 28, `Expected >= 28px height, got ${div.style.height}`);
+  assert.ok(parseFloat(input.style.fontSize) >= 13, `Expected >= 13px font, got ${input.style.fontSize}`);
+});

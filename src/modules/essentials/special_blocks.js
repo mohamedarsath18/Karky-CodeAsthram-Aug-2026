@@ -1,13 +1,9 @@
 import * as Blockly from "blockly/core";
 
-// ==============================================================================
-// Special Blocks for Issues 7-10
-// ==============================================================================
+// Special blocks definitions
 
 Blockly.defineBlocksWithJsonArray([
-    // ============================================================================
-    // Issue 7: Initialize list with object (e.g., queue = [self.root])
-    // ============================================================================
+    // Initialize list with values (e.g. queue = [self.root])
     {
         "type": "list_create_with_values",
         "message0": "create list [ %1 ]",
@@ -31,9 +27,7 @@ Blockly.defineBlocksWithJsonArray([
         "helpUrl": "https://docs.python.org/3/tutorial/datastructures.html#more-on-lists"
     },
 
-    // ============================================================================
-    // Issue 8: CSV Writer Blocks
-    // ============================================================================
+    // CSV writer blocks
     {
         "type": "csv_writer_create",
         "message0": "create CSV writer for file %1",
@@ -107,9 +101,7 @@ Blockly.defineBlocksWithJsonArray([
         "helpUrl": "https://docs.python.org/3/library/csv.html#csv.reader"
     },
 
-    // ============================================================================
-    // Issue 9: Check if file exists
-    // ============================================================================
+    // Check if file exists
     {
         "type": "file_exists_check",
         "message0": "file %1 exists",
@@ -144,9 +136,7 @@ Blockly.defineBlocksWithJsonArray([
         "helpUrl": "https://docs.python.org/3/library/os.path.html#os.path.isdir"
     },
 
-    // ============================================================================
-    // Issue 10: Access 2D list element
-    // ============================================================================
+    // Access 2D list element
     {
         "type": "list_2d_get",
         "message0": "%1 [ %2 ] [ %3 ]",

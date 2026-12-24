@@ -1,5 +1,6 @@
 import * as Blockly from 'blockly';
 import { JavascriptGenerator } from 'blockly/javascript';
+import { analyzeWorkspaceForJava } from './java/typeInference.js';
 
 // Ensure Blockly is available globally
 if (!globalThis.Blockly) {
@@ -258,15 +259,39 @@ class JavaGenerator extends JavascriptGenerator {
         const methodsCode = this.normalizeBraceIndentation(Array.from(methodMap.values()).map(v => v.code).join('\n\n')).trim();
         const classesCode = this.normalizeBraceIndentation(cleanClasses.join('\n\n')).trim();
 
+        const sharedFieldsLines = [];
+        for (const sName of this.sharedJavaVars_ || []) {
+            const sType = this.javaTypeInfo_?.varTypes?.get(sName) || 'Object';
+            const defVal = this.javaTypeInfo_?.defaultForType?.(sType) ?? 'null';
+            if (sType.startsWith('ArrayList')) this.addImport('java.util.ArrayList');
+            if (sType.startsWith('HashMap')) this.addImport('java.util.HashMap');
+            sharedFieldsLines.push(`    private static ${sType} ${sName} = ${defVal};`);
+        }
+
+        const hoistedMainLines = [];
+        for (const hName of this.branchHoistedJavaVars_ || []) {
+            if (this.sharedJavaVars_?.has(hName)) continue;
+            const hType = this.javaTypeInfo_?.varTypes?.get(hName) || 'Object';
+            const defVal = this.javaTypeInfo_?.defaultForType?.(hType) ?? 'null';
+            if (hType.startsWith('ArrayList')) this.addImport('java.util.ArrayList');
+            if (hType.startsWith('HashMap')) this.addImport('java.util.HashMap');
+            hoistedMainLines.push(`${hType} ${hName} = ${defVal};`);
+        }
+        const combinedMainCode = [...hoistedMainLines, mainCode].filter(Boolean).join('\n');
+
         let mainClassCode = `public class ${className} {\n`;
+
+        if (sharedFieldsLines.length > 0) {
+            mainClassCode += `${sharedFieldsLines.join('\n')}\n\n`;
+        }
 
         if (methodsCode) {
             mainClassCode += `${this.prefixLines(methodsCode, '    ')}\n\n`;
         }
 
         mainClassCode += `    public static void main(String[] args) {\n`;
-        if (mainCode) {
-            mainClassCode += `${this.prefixLines(mainCode, '        ')}\n`;
+        if (combinedMainCode) {
+            mainClassCode += `${this.prefixLines(combinedMainCode, '        ')}\n`;
         }
         mainClassCode += `    }\n`;
         mainClassCode += `}\n`;
@@ -304,6 +329,53 @@ class JavaGenerator extends JavascriptGenerator {
     init(workspace) {
         super.init(workspace);
         this.definitions_ = Object.create(null);
+        this.javaTypeInfo_ = analyzeWorkspaceForJava(workspace, this);
+        this.sharedJavaVars_ = new Set(this.javaTypeInfo_?.sharedVars || []);
+        this.branchHoistedJavaVars_ = new Set(this.javaTypeInfo_?.branchHoistedVars || []);
+        const rootScope = new Set([...this.sharedJavaVars_, ...this.branchHoistedJavaVars_]);
+        this.javaScopeStack_ = [rootScope];
+        this.declaredJavaVars_ = rootScope;
+    }
+
+    pushJavaScope(initialNames = []) {
+        const nextScope = new Set([...this.sharedJavaVars_, ...(initialNames || [])]);
+        this.javaScopeStack_.push(nextScope);
+        this.declaredJavaVars_ = nextScope;
+    }
+
+    popJavaScope() {
+        if (this.javaScopeStack_.length > 1) {
+            this.javaScopeStack_.pop();
+        }
+        this.declaredJavaVars_ = this.javaScopeStack_[this.javaScopeStack_.length - 1];
+    }
+
+    /**
+     * Resolves inferred static Java type for a variable and emits either a typed declaration
+     * on first assignment in scope or a clean reassignment on subsequent mutations.
+     */
+    emitJavaVariableAssignment(varName, valueExpr, fallbackType = null) {
+        const cleanName = String(varName || 'x').trim() || 'x';
+        const inferred = fallbackType || this.javaTypeInfo_?.varTypes?.get(cleanName) || 'Object';
+        const activeScope = this.javaScopeStack_?.[this.javaScopeStack_.length - 1] || this.declaredJavaVars_;
+        if (activeScope && !activeScope.has(cleanName)) {
+            activeScope.add(cleanName);
+            return `${inferred} ${cleanName} = ${valueExpr};\n`;
+        }
+        return `${cleanName} = ${valueExpr};\n`;
+    }
+
+    ensureScanner(preferVarName = 'sc') {
+        this.addImport('java.util.Scanner');
+        if (!this.definitions_) this.definitions_ = Object.create(null);
+        if (!this.definitions_['scanner_init']) {
+            this.definitions_['scanner_init'] = `// Shared console Scanner instance`;
+        }
+        if (!this.declaredJavaVars_) this.declaredJavaVars_ = new Set();
+        if (!this.declaredJavaVars_.has(preferVarName)) {
+            this.declaredJavaVars_.add(preferVarName);
+        }
+        return preferVarName;
     }
 
     /**

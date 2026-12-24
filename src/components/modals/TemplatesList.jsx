@@ -23,7 +23,7 @@ import {
 } from '../../templates';
 import { highlightCode, usePrismGrammars } from '../../utils/prismHighlight';
 import { useModalDialog } from '../../utils/useModalDialog';
-import { ensureLanguageModules } from '../../modules/lazyModuleLoader';
+import { ensureAllLanguageGenerators } from '../../modules/lazyModuleLoader';
 
 function formatTopicLabel(tag = '') {
   return String(tag)
@@ -70,12 +70,13 @@ function generatePreviewCode(workspaceXml, language = 'python') {
 }
 
 export default function TemplatesList({ onSelectTemplate, onClose, currentLanguage = 'python' }) {
-  const [selectedLanguage, setSelectedLanguage] = useState(currentLanguage || 'all');
+  const [selectedLanguage, setSelectedLanguage] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState('All');
   const [selectedTag, setSelectedTag] = useState('All');
   const [viewMode, setViewMode] = useState('grid');
   const [previewTemplate, setPreviewTemplate] = useState(null);
+  const [previewLang, setPreviewLang] = useState(currentLanguage || 'python');
   const [previewCode, setPreviewCode] = useState('');
   const [copied, setCopied] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -104,13 +105,13 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
 
   useEffect(() => {
     if (!previewTemplate || !previewCodeRef.current) return;
-    const lang = previewTemplate.language || 'python';
+    const lang = previewLang || previewTemplate.language || 'python';
     const highlighted = highlightCode(previewCode, lang);
     safeSetHtml(previewCodeRef.current, highlighted, {
       elements: ['span'],
       attributes: ['class'],
     });
-  }, [previewTemplate, previewCode, prismReady]);
+  }, [previewTemplate, previewLang, previewCode, prismReady]);
 
   const allTemplates = useMemo(() => {
     return [
@@ -119,12 +120,6 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
       ...JAVA_TEMPLATES.map((t) => ({ ...t, language: 'java' })),
     ];
   }, []);
-
-  useEffect(() => {
-    if (currentLanguage) {
-      setSelectedLanguage(currentLanguage);
-    }
-  }, [currentLanguage]);
 
   const allTags = useMemo(() => {
     const tagsSet = new Set();
@@ -158,17 +153,30 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
     });
   }, [allTemplates, selectedLanguage, searchTerm, selectedDifficulty, selectedTag]);
 
-  const handleOpenPreview = async (template, e) => {
+  const handleOpenPreview = async (template, e, targetPreviewLang = null) => {
     e?.stopPropagation();
+    const nextLang = targetPreviewLang || currentLanguage || template.language || 'python';
     setPreviewTemplate(template);
-    setPreviewCode(`// Preparing ${(template.language || 'python').toUpperCase()} preview...`);
+    setPreviewLang(nextLang);
+    setPreviewCode(`// Preparing ${nextLang.toUpperCase()} preview...`);
     try {
-      await ensureLanguageModules(template.language || 'python', { proMode: true });
+      await ensureAllLanguageGenerators({ proMode: true });
     } catch {
       // Fall back safely if preview loader fails
     }
-    const code = generatePreviewCode(template.workspaceXml, template.language);
-    setPreviewCode(code);
+    const nextCode = generatePreviewCode(template.workspaceXml, nextLang);
+    setPreviewCode(nextCode);
+  };
+
+  const handleSwitchPreviewLang = async (nextLang) => {
+    if (!previewTemplate || nextLang === previewLang) return;
+    setPreviewLang(nextLang);
+    try {
+      await ensureAllLanguageGenerators({ proMode: true });
+    } catch {
+      // Fall back safely
+    }
+    setPreviewCode(generatePreviewCode(previewTemplate.workspaceXml, nextLang));
   };
 
   const handleClosePreview = () => {
@@ -472,7 +480,7 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
                       disabled={isLoading}
                     >
                       <HeroRunPlayIcon size={12} />
-                      <span>{template.language !== currentLanguage ? `Open ${formatLanguageName(template.language)}` : 'Use'}</span>
+                      <span>Use</span>
                     </button>
                   </div>
                 </article>
@@ -495,8 +503,8 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
             <div className="preview-drawer-header">
               <div>
                 <div className="preview-lang-pill">
-                  {renderLangIcon(previewTemplate.language)}
-                  <span>{formatLanguageName(previewTemplate.language).toUpperCase()}</span>
+                  {renderLangIcon(previewLang)}
+                  <span>{formatLanguageName(previewLang).toUpperCase()}</span>
                 </div>
                 <h3>{previewTemplate.title}</h3>
                 <p>{previewTemplate.description}</p>
@@ -513,9 +521,20 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
 
             <div className="preview-code-container">
               <div className="preview-code-header">
-                <span className="preview-code-tab">
-                  <CodeIcon size={15} /> Generated Code
-                </span>
+                <div className="hub-view-toggle" role="tablist" aria-label="Preview target language">
+                  {['python', 'javascript', 'java'].map((lang) => (
+                    <button
+                      key={lang}
+                      type="button"
+                      role="tab"
+                      aria-selected={previewLang === lang}
+                      className={`hub-view-btn ${previewLang === lang ? 'active' : ''}`}
+                      onClick={() => handleSwitchPreviewLang(lang)}
+                    >
+                      {lang === 'javascript' ? 'JS' : lang === 'java' ? 'Java' : 'Python'}
+                    </button>
+                  ))}
+                </div>
                 <button type="button" onClick={handleCopyCode} className="preview-copy-btn">
                   {copied ? (
                     <>
@@ -539,14 +558,12 @@ export default function TemplatesList({ onSelectTemplate, onClose, currentLangua
               </button>
               <button
                 type="button"
-                onClick={() => handleLoad(previewTemplate)}
+                onClick={() => handleLoad({ ...previewTemplate, language: previewLang })}
                 className="preview-load-btn"
                 disabled={isLoading}
               >
                 <HeroRunPlayIcon size={13} />
-                {previewTemplate.language !== currentLanguage
-                  ? `Switch to ${formatLanguageName(previewTemplate.language)} & Open`
-                  : 'Open in Studio'}
+                Open in {formatLanguageName(previewLang)}
                 <ArrowRightIcon size={14} />
               </button>
             </div>

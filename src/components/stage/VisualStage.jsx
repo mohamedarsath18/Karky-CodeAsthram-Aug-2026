@@ -839,7 +839,7 @@ export default function VisualStage({
           </header>
         )}
         <div className="stage-input-gate-card">
-          <h4 className="stage-input-gate-title">Interactive Program — Enter Values in Console</h4>
+          <h4 className="stage-input-gate-title">Interactive Program: Enter Values in Console</h4>
           <p className="stage-input-gate-desc">
             This script asks for interactive values at runtime. Run it in the Console to type your
             answers, then watch the Stage simulate your exact scenario:

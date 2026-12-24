@@ -32,7 +32,7 @@ import { executeJSCode, executeJsTrace } from '../utils/jsRunner';
 import { executePythonOfflineAsync, executePythonTrace } from '../utils/pythonFallbackRunner';
 import { executePythonPyodideAsync } from '../utils/pyodideRunner';
 import { analyzeProgramRuntime } from '../utils/runtimeClassifier';
-import { downloadLocalIdeBundle } from '../utils/projectBundler';
+import { downloadLocalIdeBundle, downloadPolyglotBundle } from '../utils/projectBundler';
 import { classifyStageApplicability, executeStageProgram } from '../engine/stageEngine';
 import VisualStage from './stage/VisualStage';
 import MemoryBoard from './debugger/MemoryBoard';
@@ -50,7 +50,20 @@ const LANGUAGE_LABELS = {
 const PANEL_WIDTH_STORAGE_KEY = 'codeasthram-panel-width-v1';
 const DEFAULT_PANEL_WIDTH = 488;
 const MIN_PANEL_WIDTH = 310;
-const MAX_PANEL_WIDTH = 660;
+const MAX_PANEL_WIDTH = 960;
+
+function stripHtmlForParity(html) {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(div|p|li|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/\r\n/g, '\n')
+    .trim();
+}
 
 function readInitialPanelWidth() {
   try {
@@ -67,10 +80,17 @@ function readInitialPanelWidth() {
 const CodePanel = forwardRef(function CodePanel(
   {
     code,
+    allCodes = null,
+    compatibility = null,
+    activeCodeLines = null,
+    compareMode: controlledCompareMode,
+    onCompareModeChange = null,
+    getWorkspaceXml = null,
     isCollapsed,
     onToggleCollapse,
     onDownload,
     currentLanguage = 'python',
+    onSelectLanguage = null,
     runtimeCapability = null,
     onLocateCodeLine,
     activeCodeLine = null,
@@ -92,6 +112,14 @@ const CodePanel = forwardRef(function CodePanel(
   ref
 ) {
   const [activeTab, setActiveTab] = useState('code');
+  const [internalCompareMode, setInternalCompareMode] = useState(false);
+  const isControlledCompare = typeof controlledCompareMode === 'boolean';
+  const compareMode = isControlledCompare ? controlledCompareMode : internalCompareMode;
+  const [copiedCompareLang, setCopiedCompareLang] = useState(null);
+  const [parityResult, setParityResult] = useState(null);
+  const [isParityRunning, setIsParityRunning] = useState(false);
+  const [zipExported, setZipExported] = useState(false);
+  const [isOutputStale, setIsOutputStale] = useState(false);
   const [copied, setCopied] = useState(false);
   const [showExecutionModal, setShowExecutionModal] = useState(false);
   const [executionOutput, setExecutionOutput] = useState('');
@@ -117,9 +145,22 @@ const CodePanel = forwardRef(function CodePanel(
   const offlineInputsRef = useRef([]);
   const pendingDebugTraceRef = useRef(false);
   const runTokenRef = useRef(0);
+  const parityTokenRef = useRef(0);
   const abortCtrlRef = useRef(null);
   const lastProcessedRunStampRef = useRef(0);
   const tablistRef = useRef(null);
+  const runCacheRef = useRef({ python: null, javascript: null, java: null });
+  const widthBeforeCompareRef = useRef(null);
+
+  const updateRunCache = (lang, sourceCode, patch) => {
+    const prev = runCacheRef.current[lang] || {
+      code: sourceCode,
+      executionOutput: '',
+      executionError: '',
+      stageSession: null,
+    };
+    runCacheRef.current[lang] = { ...prev, code: sourceCode, ...patch };
+  };
 
   useEffect(() => {
     onExecutingChange?.(isExecuting);
@@ -195,17 +236,33 @@ const CodePanel = forwardRef(function CodePanel(
 
   useEffect(() => {
     runTokenRef.current += 1;
+    if (abortCtrlRef.current) {
+      abortCtrlRef.current.abort();
+      abortCtrlRef.current = null;
+    }
     setDebugSession(null);
-    setStageSession(null);
     setStageActiveLine(null);
     setCollectedStageInputs(null);
-    setExecutionOutput('');
-    setExecutionError('');
     setExecutionStatusMsg('');
     setCdnFallbackPrompt(false);
     setAwaitingPrompt('');
     setIsExecuting(false);
+    setOfflineMode(false);
     pendingDebugTraceRef.current = false;
+    setParityResult(null);
+
+    const cached = runCacheRef.current[currentLanguage];
+    if (cached && (cached.executionOutput || cached.executionError || cached.stageSession)) {
+      setExecutionOutput(cached.executionOutput || '');
+      setExecutionError(cached.executionError || '');
+      setStageSession(cached.stageSession || null);
+      setIsOutputStale(cached.code !== code);
+    } else {
+      setExecutionOutput('');
+      setExecutionError('');
+      setStageSession(null);
+      setIsOutputStale(false);
+    }
   }, [code, currentLanguage]);
 
   useEffect(() => {
@@ -336,6 +393,7 @@ const CodePanel = forwardRef(function CodePanel(
       userInputs: collectedStageInputs,
     });
     setStageSession(sim);
+    updateRunCache(currentLanguage, code, { stageSession: sim });
     setActiveTab('stage');
   };
 
@@ -346,6 +404,7 @@ const CodePanel = forwardRef(function CodePanel(
       requireExplicitInputs: false,
     });
     setStageSession(sim);
+    updateRunCache(currentLanguage, code, { stageSession: sim });
     setActiveTab('stage');
   };
 
@@ -357,6 +416,7 @@ const CodePanel = forwardRef(function CodePanel(
         userInputs: inputsList,
       });
       setStageSession(sim);
+      updateRunCache(currentLanguage, code, { stageSession: sim });
       if (sim?.hasStageVisuals) {
         setActiveTab('stage');
       }
@@ -395,11 +455,13 @@ const CodePanel = forwardRef(function CodePanel(
         : null;
     if (sim) {
       setStageSession(sim);
+      updateRunCache(currentLanguage, code, { stageSession: sim });
       if (!collectConsoleInputsFirst && sim.hasStageVisuals) {
         setActiveTab('stage');
       }
     } else {
       setStageSession(null);
+      updateRunCache(currentLanguage, code, { stageSession: null });
     }
 
     if (abortCtrlRef.current) {
@@ -414,6 +476,7 @@ const CodePanel = forwardRef(function CodePanel(
       previousOutputSnapshot ? `${previousOutputSnapshot}<br>${stampHeader}${nextHtml}` : nextHtml;
 
     setIsExecuting(true);
+    setIsOutputStale(false);
     setDebugSession(null);
     pendingDebugTraceRef.current = false;
     setAwaitingPrompt('');
@@ -424,16 +487,27 @@ const CodePanel = forwardRef(function CodePanel(
 
     if (currentLanguage === 'java') {
       try {
-        const result = await executeJavaCodeAsync(code, { signal: ctrl.signal });
+        const result = await executeJavaCodeAsync(code, { inputs: [], signal: ctrl.signal });
         if (token !== runTokenRef.current || result.status === 'stopped') return;
-        if (result.status === 'success') {
-          setExecutionOutput(formatRunOut(result.output));
+        if (result.status === 'await_input') {
+          setOfflineMode(true);
+          const nextOut = formatRunOut(result.output || '');
+          setExecutionOutput(nextOut);
+          setAwaitingPrompt(result.prompt || 'Input required:');
+        } else if (result.status === 'success') {
+          const nextOut = formatRunOut(result.output);
+          setExecutionOutput(nextOut);
+          updateRunCache('java', code, { executionOutput: nextOut, executionError: '' });
         } else {
-          setExecutionError(result.error || result.output);
+          const nextErr = result.error || result.output;
+          setExecutionError(nextErr);
+          updateRunCache('java', code, { executionOutput: '', executionError: nextErr });
         }
       } catch (err) {
         if (token !== runTokenRef.current) return;
-        setExecutionError(`Java Execution Error: ${err.message}`);
+        const nextErr = `Java Execution Error: ${err.message}`;
+        setExecutionError(nextErr);
+        updateRunCache('java', code, { executionOutput: '', executionError: nextErr });
       } finally {
         if (token === runTokenRef.current) setIsExecuting(false);
       }
@@ -449,13 +523,19 @@ const CodePanel = forwardRef(function CodePanel(
           setExecutionOutput(formatRunOut(result.output || ''));
           setAwaitingPrompt(result.prompt || 'Input required:');
         } else if (result.status === 'success') {
-          setExecutionOutput(formatRunOut(result.output));
+          const nextOut = formatRunOut(result.output);
+          setExecutionOutput(nextOut);
+          updateRunCache('javascript', code, { executionOutput: nextOut, executionError: '' });
         } else {
-          setExecutionError(result.error || result.output);
+          const nextErr = result.error || result.output;
+          setExecutionError(nextErr);
+          updateRunCache('javascript', code, { executionOutput: '', executionError: nextErr });
         }
       } catch (err) {
         if (token !== runTokenRef.current) return;
-        setExecutionError(`JavaScript Execution Error: ${err.message}`);
+        const nextErr = `JavaScript Execution Error: ${err.message}`;
+        setExecutionError(nextErr);
+        updateRunCache('javascript', code, { executionOutput: '', executionError: nextErr });
       } finally {
         if (token === runTokenRef.current) setIsExecuting(false);
       }
@@ -479,7 +559,9 @@ const CodePanel = forwardRef(function CodePanel(
           setExecutionOutput(formatRunOut(wasmRes.output || ''));
           setAwaitingPrompt(wasmRes.prompt || 'Input required:');
         } else if (wasmRes.status === 'success') {
-          setExecutionOutput(formatRunOut(wasmRes.output));
+          const nextOut = formatRunOut(wasmRes.output);
+          setExecutionOutput(nextOut);
+          updateRunCache('python', code, { executionOutput: nextOut, executionError: '' });
           if (wasmRes.hasPlots && !isSplitView) {
             setActiveTab('console');
           }
@@ -488,7 +570,9 @@ const CodePanel = forwardRef(function CodePanel(
           setExecutionOutput('');
           setExecutionError('');
         } else {
-          setExecutionError(wasmRes.error || 'Python execution failed.');
+          const nextErr = wasmRes.error || 'Python execution failed.';
+          setExecutionError(nextErr);
+          updateRunCache('python', code, { executionOutput: '', executionError: nextErr });
         }
       } else {
         const offlineRes = await executePythonOfflineAsync(code, [], { signal: ctrl.signal });
@@ -498,9 +582,13 @@ const CodePanel = forwardRef(function CodePanel(
           setExecutionOutput(formatRunOut(offlineRes.output || ''));
           setAwaitingPrompt(offlineRes.prompt || 'Input required:');
         } else if (offlineRes.status === 'success') {
-          setExecutionOutput(formatRunOut(offlineRes.output));
+          const nextOut = formatRunOut(offlineRes.output);
+          setExecutionOutput(nextOut);
+          updateRunCache('python', code, { executionOutput: nextOut, executionError: '' });
         } else {
-          setExecutionError(offlineRes.error || 'Python execution failed.');
+          const nextErr = offlineRes.error || 'Python execution failed.';
+          setExecutionError(nextErr);
+          updateRunCache('python', code, { executionOutput: '', executionError: nextErr });
         }
       }
     } finally {
@@ -592,6 +680,8 @@ const CodePanel = forwardRef(function CodePanel(
     const res =
       currentLanguage === 'javascript'
         ? await executeJSCode(code, nextInputs)
+        : currentLanguage === 'java'
+        ? await executeJavaCodeAsync(code, { inputs: nextInputs })
         : isPyodideTier
         ? await executePythonPyodideAsync(code, nextInputs, {
             pyodidePackages: effectiveRuntime.pyodidePackages,
@@ -609,12 +699,17 @@ const CodePanel = forwardRef(function CodePanel(
       }
       pendingDebugTraceRef.current = false;
       setExecutionOutput(res.output);
+      setIsOutputStale(false);
+      updateRunCache(currentLanguage, code, { executionOutput: res.output, executionError: '' });
       setAwaitingPrompt('');
       setOfflineMode(false);
       syncStageAfterConsoleRun(nextInputs);
     } else {
       pendingDebugTraceRef.current = false;
-      setExecutionError(res.error || res.output || 'Browser execution failed.');
+      const nextErr = res.error || res.output || 'Browser execution failed.';
+      setExecutionError(nextErr);
+      setIsOutputStale(false);
+      updateRunCache(currentLanguage, code, { executionOutput: '', executionError: nextErr });
       setAwaitingPrompt('');
       setOfflineMode(false);
     }
@@ -629,6 +724,103 @@ const CodePanel = forwardRef(function CodePanel(
       const lineIdx = uptoCursor.split('\n').length - 1;
       const lineText = code.split('\n')[lineIdx];
       if (lineText) onLocateCodeLine(lineText);
+    }
+  };
+
+  const toggleCompareMode = () => {
+    const next = !compareMode;
+    if (!isControlledCompare) setInternalCompareMode(next);
+    onCompareModeChange?.(next);
+    if (next) {
+      if (typeof window !== 'undefined' && window.innerWidth >= 1280) {
+        widthBeforeCompareRef.current = panelWidth;
+        setPanelWidth(Math.min(MAX_PANEL_WIDTH, Math.max(820, Math.round(window.innerWidth * 0.6))));
+      }
+    } else if (typeof widthBeforeCompareRef.current === 'number') {
+      setPanelWidth(
+        Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, widthBeforeCompareRef.current))
+      );
+      widthBeforeCompareRef.current = null;
+    }
+  };
+
+  const handleCompareCardClick = (e, targetCode) => {
+    if (!targetCode || !onLocateCodeLine) return;
+    const target = e.target;
+    if (target && typeof target.selectionStart === 'number') {
+      const uptoCursor = targetCode.slice(0, target.selectionStart);
+      const lineIdx = uptoCursor.split('\n').length - 1;
+      const lineText = targetCode.split('\n')[lineIdx];
+      if (lineText) onLocateCodeLine(lineText);
+    }
+  };
+
+  const handleRunParityCheck = async () => {
+    if (isParityRunning) return;
+    const token = ++parityTokenRef.current;
+    setIsParityRunning(true);
+    const pySrc = allCodes?.python ?? (currentLanguage === 'python' ? code : '');
+    const jsSrc = allCodes?.javascript ?? (currentLanguage === 'javascript' ? code : '');
+    const javaSrc = allCodes?.java ?? (currentLanguage === 'java' ? code : '');
+
+    const runTarget = async (lang, src) => {
+      if (!src?.trim()) return { lang, status: 'empty', text: '' };
+      if (compatibility?.[lang]?.compatible === false) {
+        return { lang, status: 'skipped', text: 'Uses Python-only blocks' };
+      }
+      const cap = analyzeProgramRuntime(src, lang);
+      if (cap.tier === 'local-ide' || !cap.canRunInBrowser) {
+        return { lang, status: 'skipped', text: cap.badgeLabel || 'Run in desktop IDE' };
+      }
+      try {
+        const res =
+          lang === 'java'
+            ? await executeJavaCodeAsync(src, { inputs: [] })
+            : lang === 'javascript'
+            ? await executeJSCode(src, [])
+            : await executePythonOfflineAsync(src, []);
+        if (res.status === 'await_input') {
+          return { lang, status: 'input', text: 'Requires input: run target individually' };
+        }
+        if (res.status === 'success') {
+          return { lang, status: 'ok', text: stripHtmlForParity(res.output) };
+        }
+        return { lang, status: 'error', text: res.error || res.output || 'Execution error' };
+      } catch (err) {
+        return { lang, status: 'error', text: err?.message || 'Execution failed' };
+      }
+    };
+
+    const results = await Promise.all([
+      runTarget('python', pySrc),
+      runTarget('javascript', jsSrc),
+      runTarget('java', javaSrc),
+    ]);
+    if (token !== parityTokenRef.current) return;
+
+    const runnableOk = results.filter((r) => r.status === 'ok');
+    const allEqual = runnableOk.length >= 2 && runnableOk.every((r) => r.text === runnableOk[0].text);
+    const hasFailure = results.some((r) => r.status === 'error');
+    setParityResult({
+      items: results,
+      matched: !hasFailure && allEqual,
+      comparableCount: runnableOk.length,
+    });
+    setIsParityRunning(false);
+  };
+
+  const handleExportPolyglotZip = () => {
+    const exported = downloadPolyglotBundle({
+      codes: {
+        python: allCodes?.python ?? (currentLanguage === 'python' ? code : ''),
+        javascript: allCodes?.javascript ?? (currentLanguage === 'javascript' ? code : ''),
+        java: allCodes?.java ?? (currentLanguage === 'java' ? code : ''),
+      },
+      xmlText: typeof getWorkspaceXml === 'function' ? getWorkspaceXml() : '',
+    });
+    if (exported) {
+      setZipExported(true);
+      setTimeout(() => setZipExported(false), 1800);
     }
   };
 
@@ -769,6 +961,21 @@ const CodePanel = forwardRef(function CodePanel(
                 <DownloadIcon size={16} />
               </button>
             )}
+            {!activeChallenge && activeTab === 'code' && (
+              <button
+                type="button"
+                className={`action-compare-pill ${compareMode ? 'is-active' : ''}`}
+                onClick={toggleCompareMode}
+                title={
+                  compareMode
+                    ? 'Show single active target code'
+                    : 'Compare Python, JavaScript & Java simultaneously'
+                }
+                aria-pressed={compareMode}
+              >
+                {compareMode ? '1×' : 'All 3'}
+              </button>
+            )}
             {(activeTab !== 'stage' || isSplitView) && (
               <>
                 <button
@@ -857,8 +1064,208 @@ const CodePanel = forwardRef(function CodePanel(
           hidden={activeTab !== 'code' && !isSplitView}
           className="inspector-tabpanel inspector-tabpanel-code"
         >
+          {!compareMode &&
+            compatibility?.[currentLanguage]?.compatible === false &&
+            compatibility[currentLanguage]?.summary && (
+              <div className="polyglot-compat-banner" role="status">
+                <span className="polyglot-compat-text">
+                  {compatibility[currentLanguage].summary}
+                </span>
+                {typeof onSelectLanguage === 'function' && currentLanguage !== 'python' && (
+                  <button
+                    type="button"
+                    className="polyglot-compat-switch-btn"
+                    onClick={() => onSelectLanguage('python')}
+                  >
+                    Switch to Python
+                  </button>
+                )}
+              </div>
+            )}
           <div ref={codeWrapperRef} className="code-content-wrapper" onClick={handleCodeWrapperClick}>
-            {!code?.trim() ? (
+            {compareMode && !activeChallenge ? (
+              <div className="polyglot-compare-shell">
+                <div className="polyglot-compare-toolbar">
+                  <div className="polyglot-compare-toolbar-meta">
+                    <span className="polyglot-compare-toolbar-label">Simultaneous 3-Language View</span>
+                    {parityResult && (
+                      <span
+                        className={`polyglot-parity-status ${parityResult.matched ? 'is-match' : 'is-diff'}`}
+                        role="status"
+                      >
+                        {parityResult.matched
+                          ? `✓ Matching Output (${parityResult.comparableCount} targets)`
+                          : parityResult.comparableCount >= 2
+                          ? '≠ Output Differs'
+                          : 'Partial Verification'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="polyglot-compare-toolbar-actions">
+                    <button
+                      type="button"
+                      className="polyglot-compare-toolbar-btn primary"
+                      onClick={handleRunParityCheck}
+                      disabled={isParityRunning || !(allCodes?.python || allCodes?.javascript || allCodes?.java || code)?.trim()}
+                      title="Execute Python, JavaScript & Java together and verify identical output"
+                    >
+                      <RunIcon size={13} />
+                      <span>{isParityRunning ? 'Checking...' : 'Run All 3'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="polyglot-compare-toolbar-btn"
+                      onClick={handleExportPolyglotZip}
+                      disabled={!(allCodes?.python || allCodes?.javascript || allCodes?.java || code)?.trim()}
+                      title="Download script.py, script.js, Main.java & workspace.xml (.zip)"
+                    >
+                      <DownloadIcon size={13} />
+                      <span>{zipExported ? 'Exported!' : 'Export .zip'}</span>
+                    </button>
+                  </div>
+                </div>
+                {parityResult && (
+                  <div className="polyglot-parity-strip" role="region" aria-label="3-way execution parity">
+                    {parityResult.items.map((item) => {
+                      const targetMeta = LANGUAGE_LABELS[item.lang];
+                      return (
+                        <div key={item.lang} className={`polyglot-parity-item status-${item.status}`}>
+                          <div className="polyglot-parity-item-head">
+                            <span>{targetMeta.name}</span>
+                            <span className="polyglot-parity-item-badge">
+                              {item.status === 'ok'
+                                ? 'OK'
+                                : item.status === 'skipped'
+                                ? 'Skipped'
+                                : item.status === 'input'
+                                ? 'Input'
+                                : item.status === 'empty'
+                                ? 'Empty'
+                                : 'Error'}
+                            </span>
+                          </div>
+                          <pre className="polyglot-parity-item-out">{item.text || '(no stdout)'}</pre>
+                        </div>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      className="polyglot-parity-dismiss"
+                      onClick={() => setParityResult(null)}
+                      title="Hide parity summary"
+                      aria-label="Hide parity summary"
+                    >
+                      ×
+                    </button>
+                  </div>
+                )}
+                <div className="polyglot-compare-grid" role="region" aria-label="Simultaneous multi-language code comparison">
+                  {['python', 'javascript', 'java'].map((lang) => {
+                    const meta = LANGUAGE_LABELS[lang];
+                    const targetCode = allCodes?.[lang] ?? (lang === currentLanguage ? code : '');
+                    const targetCompat = compatibility?.[lang];
+                    const isActiveTarget = lang === currentLanguage;
+                    const targetLineNum = activeCodeLines?.[lang] || null;
+                    const targetLineCount = targetCode ? targetCode.split('\n').length : 0;
+                    return (
+                      <section
+                        key={lang}
+                        className={`polyglot-compare-card lang-${lang} ${isActiveTarget ? 'is-active-target' : ''}`}
+                        aria-label={`${meta.name} generated code`}
+                      >
+                        <header className="polyglot-compare-card-header">
+                          <div className="polyglot-compare-title">
+                            <LangBadgeIcon language={lang} size={18} />
+                            <span className="polyglot-compare-name">{meta.name}</span>
+                            <span className="polyglot-compare-file">{meta.label}</span>
+                            {targetLineNum && (
+                              <span className="polyglot-compare-line-pill">L{targetLineNum}</span>
+                            )}
+                          </div>
+                          <div className="polyglot-compare-actions">
+                            {targetCompat?.compatible === false && (
+                              <span
+                                className="polyglot-compare-warn-pill"
+                                title={targetCompat.summary}
+                              >
+                                Py-only blocks
+                              </span>
+                            )}
+                            {typeof onSelectLanguage === 'function' && !isActiveTarget && (
+                              <button
+                                type="button"
+                                className="polyglot-compare-mini-btn"
+                                onClick={() => onSelectLanguage(lang)}
+                                title={`Set ${meta.name} as active runtime`}
+                              >
+                                Use
+                              </button>
+                            )}
+                            {isActiveTarget && (
+                              <span className="polyglot-compare-active-pill">Active</span>
+                            )}
+                            <button
+                              type="button"
+                              className="polyglot-compare-mini-btn"
+                              disabled={!targetCode?.trim()}
+                              onClick={async (ev) => {
+                                ev.stopPropagation();
+                                if (!targetCode?.trim()) return;
+                                try {
+                                  await navigator.clipboard.writeText(targetCode);
+                                  setCopiedCompareLang(lang);
+                                  setTimeout(() => setCopiedCompareLang((prev) => (prev === lang ? null : prev)), 1500);
+                                } catch {
+                                  // Ignore clipboard errors in non-HTTPS contexts
+                                }
+                              }}
+                              title={`Copy ${meta.name} code`}
+                            >
+                              {copiedCompareLang === lang ? 'Copied' : 'Copy'}
+                            </button>
+                          </div>
+                        </header>
+                        <div
+                          className="polyglot-compare-code-body"
+                          onClick={(ev) => {
+                            ev.stopPropagation();
+                            handleCompareCardClick(ev, targetCode);
+                          }}
+                        >
+                          {!targetCode?.trim() ? (
+                            <div className="polyglot-compare-empty">
+                              Snap blocks onto the canvas to generate {meta.name}.
+                            </div>
+                          ) : (
+                            <div className="polyglot-compare-editor-stage">
+                              {targetLineNum && targetLineNum <= targetLineCount && (
+                                <div
+                                  className="polyglot-compare-line-band"
+                                  style={{ top: `${10 + (targetLineNum - 1) * 19}px` }}
+                                  aria-hidden="true"
+                                />
+                              )}
+                              <Editor
+                                value={targetCode}
+                                onValueChange={() => {}}
+                                highlight={(src) => highlightCode(src, lang)}
+                                padding={10}
+                                className="code-editor polyglot-compare-editor"
+                                style={{
+                                  fontFamily: 'var(--font-mono, monospace)',
+                                  fontSize: 12,
+                                  lineHeight: '19px',
+                                }}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : !code?.trim() ? (
               <div className="code-empty-state">
                 <div className="empty-state-icon">
                   <CodeIcon size={24} />
@@ -980,6 +1387,11 @@ const CodePanel = forwardRef(function CodePanel(
                   Ready
                 </span>
               )}
+              {!isExecuting && isOutputStale && (executionOutput || executionError) && (
+                <span className="console-stale-pill" title="Workspace changed since this run">
+                  Updated: click Run
+                </span>
+              )}
               {!isLocalIdeOnly && (
                 <div className="console-bar-actions">
                   <button
@@ -1069,7 +1481,7 @@ const CodePanel = forwardRef(function CodePanel(
                   <div className="local-ide-header">
                     <h4 className="local-ide-title">
                       {cdnFallbackPrompt
-                        ? 'Offline — Download to Run Locally'
+                        ? 'Offline: Download to Run Locally'
                         : 'Download & Run in Desktop IDE'}
                     </h4>
                     <span className="runtime-tier-pill tier-local-ide">

@@ -178,12 +178,74 @@ function openModernBlocklyDialog({ kind, message, defaultValue = '' }, onResolve
   }
 }
 
+export function installReadableFieldEditor(BlocklyNS) {
+  const proto = BlocklyNS?.FieldTextInput?.prototype;
+  if (!proto || typeof proto.resizeEditor_ !== 'function' || proto.__asthramReadableEditor) {
+    return false;
+  }
+
+  const origResize = proto.resizeEditor_;
+  proto.resizeEditor_ = function () {
+    const res = origResize.call(this);
+    const finishQueued = BlocklyNS?.renderManagement?.finishQueuedRenders;
+    const wait = typeof finishQueued === 'function' ? finishQueued() : Promise.resolve();
+
+    wait.then(() => {
+      const div = BlocklyNS?.WidgetDiv?.getDiv?.();
+      const input = this.htmlInput_;
+      if (!div || !input || !this.getSourceBlock?.()) return;
+
+      const curW = parseFloat(div.style.width);
+      const curH = parseFloat(div.style.height);
+      const curLeft = parseFloat(div.style.left);
+      const curTop = parseFloat(div.style.top);
+      if (![curW, curH, curLeft, curTop].every(Number.isFinite)) return;
+
+      const scale = this.workspace_?.getAbsoluteScale?.() || 1;
+      const fontPx = Math.max(13, Math.round(13 * Math.min(1.35, Math.max(1, scale))));
+      div.style.fontSize = `${fontPx}px`;
+      input.style.fontSize = `${fontPx}px`;
+
+      const textStr = String(input.value ?? '');
+      const approxTextPx = Math.ceil(textStr.length * (fontPx * 0.64));
+      const minW = Math.max(54, approxTextPx + 24);
+      const minH = Math.max(28, fontPx + 14);
+      const finalW = Math.max(Math.round(curW) + 16, minW);
+      const finalH = Math.max(Math.round(curH) + 8, minH);
+
+      const parentW = div.parentElement?.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1280);
+      const parentH = div.parentElement?.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 800);
+      const nextLeft = Math.max(8, Math.min(Math.max(8, parentW - finalW - 8), Math.round(curLeft - (finalW - curW) / 2)));
+      const nextTop = Math.max(8, Math.min(Math.max(8, parentH - finalH - 8), Math.round(curTop - (finalH - curH) / 2)));
+
+      div.style.width = `${finalW}px`;
+      div.style.height = `${finalH}px`;
+      div.style.left = `${nextLeft}px`;
+      div.style.top = `${nextTop}px`;
+    }).catch(() => {});
+
+    return res;
+  };
+  if (typeof proto.onHtmlInputChange === 'function' && !proto.__asthramOnInputPatched) {
+    const origOnChange = proto.onHtmlInputChange;
+    proto.onHtmlInputChange = function () {
+      const res = origOnChange.apply(this, arguments);
+      this.resizeEditor_?.();
+      return res;
+    };
+    proto.__asthramOnInputPatched = true;
+  }
+  proto.__asthramReadableEditor = true;
+  return true;
+}
+
 /**
  * Installs modern Glass Horizon dialogs onto a Blockly instance (`Blockly.dialog`).
  * @param {typeof import('blockly/core')} BlocklyNS
  * @returns {boolean}
  */
 export function installBlocklyModernDialogs(BlocklyNS) {
+  installReadableFieldEditor(BlocklyNS);
   const dlg = BlocklyNS?.dialog;
   if (!dlg || typeof dlg.setPrompt !== 'function') return false;
 

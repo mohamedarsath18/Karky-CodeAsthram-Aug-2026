@@ -297,7 +297,7 @@ export const TUTORIALS = [
       {
         "stageNumber": 5,
         "title": "Step 5: Handle the 'False' Case with 'else'",
-        "intention": "The `else` part of the block handles the opposite case—when the condition is not met.",
+        "intention": "The `else` part of the block handles the opposite case, when the condition is not met.",
         "instructionText": "Finally, add another `print` block to the 'else' section with the text 'You are not eligible to vote.'",
         "explanation": "The `else` block provides an alternative path. If the `if` condition is false, the code inside `else` will run instead.",
         "expectedOutcome": "A print block is added to the 'else' section, completing the program.",

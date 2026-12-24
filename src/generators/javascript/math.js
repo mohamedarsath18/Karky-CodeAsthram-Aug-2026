@@ -27,10 +27,33 @@ javascriptGenerator.forBlock['essentials_num_literal'] = function(block) {
 };
 
 javascriptGenerator.forBlock['essentials_num_arithmetic'] = function(block, generator) {
-  const a = generator.valueToCode(block, 'A', generator.ORDER_NONE) || '0';
-  const op = block.getFieldValue('OP') || '+';
-  const b = generator.valueToCode(block, 'B', generator.ORDER_NONE) || '0';
-  return [`${a} ${op} ${b}`, generator.ORDER_ADDITION];
+  const OP_MAP = {
+    ADD: ['+', generator.ORDER_ADDITION],
+    '+': ['+', generator.ORDER_ADDITION],
+    MINUS: ['-', generator.ORDER_SUBTRACTION],
+    '-': ['-', generator.ORDER_SUBTRACTION],
+    MULTIPLY: ['*', generator.ORDER_MULTIPLICATION],
+    '*': ['*', generator.ORDER_MULTIPLICATION],
+    DIVIDE: ['/', generator.ORDER_DIVISION],
+    '/': ['/', generator.ORDER_DIVISION],
+    MODULO: ['%', generator.ORDER_MODULUS],
+    '%': ['%', generator.ORDER_MODULUS],
+  };
+  const opKey = block.getFieldValue('OP') || 'ADD';
+  if (opKey === 'POWER' || opKey === '^' || opKey === '**') {
+    const a = generator.valueToCode(block, 'A', generator.ORDER_NONE) || '0';
+    const b = generator.valueToCode(block, 'B', generator.ORDER_NONE) || '0';
+    return [`Math.pow(${a}, ${b})`, generator.ORDER_FUNCTION_CALL];
+  }
+  if (opKey === 'FLOOR_DIVIDE' || opKey === '//') {
+    const a = generator.valueToCode(block, 'A', generator.ORDER_DIVISION) || '0';
+    const b = generator.valueToCode(block, 'B', generator.ORDER_DIVISION) || '1';
+    return [`Math.floor((${a}) / (${b}))`, generator.ORDER_FUNCTION_CALL];
+  }
+  const [symbol, order] = OP_MAP[opKey] || ['+', generator.ORDER_ADDITION];
+  const a = generator.valueToCode(block, 'A', order) || '0';
+  const b = generator.valueToCode(block, 'B', order) || '0';
+  return [`${a} ${symbol} ${b}`, order];
 };
 
 javascriptGenerator.forBlock['essentials_num_neg'] = function(block, generator) {
@@ -129,18 +152,20 @@ javascriptGenerator.forBlock['math_ops_multi'] = function(block, generator) {
 };
 
 javascriptGenerator.forBlock['control_math_stats'] = function(block, generator) {
-  const mode = block.getFieldValue('MODE') || 'SUM';
+  const mode = block.getFieldValue('OP') || block.getFieldValue('MODE') || 'SUM';
   const list = generator.valueToCode(block, 'LIST', generator.ORDER_NONE) || '[]';
   switch (mode) {
     case 'SUM':
       return [`${list}.reduce((a, b) => a + b, 0)`, generator.ORDER_FUNCTION_CALL];
     case 'MEAN':
     case 'AVERAGE':
-      return [`(${list}.reduce((a, b) => a + b, 0) / ${list}.length)`, generator.ORDER_DIVISION];
+      return [`(${list}.reduce((a, b) => a + b, 0) / Math.max(1, ${list}.length))`, generator.ORDER_DIVISION];
     case 'MIN':
       return [`Math.min(...${list})`, generator.ORDER_FUNCTION_CALL];
     case 'MAX':
       return [`Math.max(...${list})`, generator.ORDER_FUNCTION_CALL];
+    case 'MEDIAN':
+      return [`([...${list}].sort((a, b) => a - b)[Math.floor(${list}.length / 2)] ?? 0)`, generator.ORDER_FUNCTION_CALL];
     default:
       return [`${list}.reduce((a, b) => a + b, 0)`, generator.ORDER_FUNCTION_CALL];
   }

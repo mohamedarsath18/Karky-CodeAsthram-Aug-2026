@@ -103,3 +103,40 @@ export function adjustColor(hex, { lightness = 0, saturation = 0, hue = 0 }) {
     l: Math.max(0, Math.min(100, hsl.l + lightness)),
   });
 }
+
+function parseHexChannels(hex) {
+  if (typeof hex !== 'string') return null;
+  const clean = hex.trim().replace('#', '');
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16),
+      parseInt(clean[1] + clean[1], 16),
+      parseInt(clean[2] + clean[2], 16),
+    ];
+  }
+  if (clean.length === 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16),
+      parseInt(clean.slice(2, 4), 16),
+      parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+  return null;
+}
+
+/**
+ * Linearly blends two hex colors without introducing HSL saturation spikes.
+ * @param {string} baseHex
+ * @param {string} mixHex
+ * @param {number} weight Fraction (0..1) of mixHex
+ * @returns {string}
+ */
+export function mixHexColors(baseHex, mixHex, weight = 0.2) {
+  const a = parseHexChannels(baseHex);
+  const b = parseHexChannels(mixHex);
+  if (!a || !b) return baseHex || '#4D7CE8';
+  const w = Math.max(0, Math.min(1, weight));
+  const inv = 1 - w;
+  const toHex = (n) => Math.round(Math.max(0, Math.min(255, n))).toString(16).padStart(2, '0');
+  return `#${toHex(a[0] * inv + b[0] * w)}${toHex(a[1] * inv + b[1] * w)}${toHex(a[2] * inv + b[2] * w)}`;
+}

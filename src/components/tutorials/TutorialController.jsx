@@ -62,7 +62,7 @@ const TutorialController = ({
   const handleNext = () => {
     if (stageCheck.targetBlockType && !stageCheck.ready) {
       setStepHintBanner(
-        `Try dragging "${stageCheck.categoryName || 'the highlighted'}" block onto your canvas first — or click "Guide Me" below.`
+        `Try dragging "${stageCheck.categoryName || 'the highlighted'}" block onto your canvas first, or click "Guide Me" below.`
       );
       return;
     }
@@ -236,13 +236,18 @@ const TutorialController = ({
             exit={{ opacity: 0, y: 20 }}
             transition={{ duration: 0.2 }}
           >
-            <div className="compact-info" onClick={() => setIsCompact(false)}>
+            <button
+              type="button"
+              className="compact-info"
+              onClick={() => setIsCompact(false)}
+              aria-label="Expand walkthrough panel"
+            >
               <TutorialsIcon size={16} className="compact-icon" />
               <span className="compact-title">{tutorial.title}</span>
               <span className="compact-step-pill">
                 Step {currentStageIndex + 1} of {stages.length}
               </span>
-            </div>
+            </button>
 
             <div className="compact-actions">
               {hasPrevious && (
@@ -432,7 +437,7 @@ const TutorialController = ({
               onExploreMore?.();
             }}
           >
-            <span>Browse More Tutorials</span>
+            <span>Open Next Tutorial</span>
             <ArrowRightIcon size={15} />
           </button>
         </div>

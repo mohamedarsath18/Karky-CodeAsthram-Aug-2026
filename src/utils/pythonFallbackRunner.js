@@ -312,7 +312,6 @@ export function transpilePythonSubset(source, options = {}) {
       const fnScope = declaredVars[declaredVars.length - 1];
       names.forEach((n) => {
         hoistedGlobals.add(n);
-        declaredVars[0].add(n);
         fnScope.add(n);
       });
       continue;
@@ -554,6 +553,7 @@ const __pyInput = (prompt = '') => {
   const err = new Error(String(prompt || 'Input required:'));
   err.__awaitInput = true;
   err.__logs = [...__logs];
+  err.__logsTruncated = __logsTruncated;
   throw err;
 };
 `;
@@ -586,7 +586,7 @@ function runOfflinePythonInWorker(transpiledCode, inputs = [], options = {}) {
           executionTime: (performance.now() - startTime).toFixed(2)
         });
       } catch (err) {
-        if (__logsTruncated && Array.isArray(err?.__logs)) {
+        if (err?.__logsTruncated && Array.isArray(err?.__logs)) {
           err.__logs.push('[Output paused after ${MAX_OUTPUT_LINES} lines to keep your browser responsive.]');
         }
         if (err && err.__awaitInput) {

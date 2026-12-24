@@ -339,6 +339,17 @@ Blockly.defineBlocksWithJsonArray([
     "tooltip": "Call a function"
   },
   {
+    "type": "js_function_call_expr",
+    "message0": "call %1 ( %2 )",
+    "args0": [
+      { "type": "field_input", "name": "NAME", "text": "myFunction" },
+      { "type": "input_value", "name": "ARGS" }
+    ],
+    "output": null,
+    "style": "procedure_blocks",
+    "tooltip": "Call a function and use its return value"
+  },
+  {
     "type": "js_return",
     "message0": "return %1",
     "args0": [{ "type": "input_value", "name": "VALUE" }],

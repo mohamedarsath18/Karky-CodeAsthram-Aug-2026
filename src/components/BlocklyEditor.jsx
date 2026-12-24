@@ -88,6 +88,10 @@ import { injectCategoryIcons } from "../utils/toolboxIconInjector.js";
 import { installBlocklyModernDialogs } from "../utils/blocklyDialog.js";
 import iconMap from "../assets/iconMap.js";
 import {
+  generateAllLanguages,
+  syncWorkspaceCompatibilityWarnings,
+} from '../utils/polyglotRegistry.js';
+import {
   computeCornerControlsLayout,
   computeFlyoutBounds,
   frameWorkspaceSafely,
@@ -144,6 +148,7 @@ function installStudentSynonymSearch(ws) {
 function BlocklyEditor({
   toolboxConfig,
   onCodeChange,
+  onAllCodesChange,
   onWorkspaceCreated,
   onWorkspaceStats,
   onCanvasMetaChange,
@@ -151,6 +156,7 @@ function BlocklyEditor({
   onFlyoutChange,
   isToolboxCollapsed = false,
   isCodePanelOpen = false,
+  compareMode = false,
   isChallengeActive = false,
 }) {
   const blocklyDiv = useRef(null);
@@ -160,18 +166,22 @@ function BlocklyEditor({
   const lastFlyoutVisibleRef = useRef(false);
   const isToolboxCollapsedRef = useRef(isToolboxCollapsed);
   const isCodePanelOpenRef = useRef(isCodePanelOpen);
+  const compareModeRef = useRef(compareMode);
   const isChallengeActiveRef = useRef(isChallengeActive);
   const prevCollapsedRef = useRef(isToolboxCollapsed);
   const prevPanelOpenRef = useRef(isCodePanelOpen);
   const onCodeChangeRef = useRef(onCodeChange);
+  const onAllCodesChangeRef = useRef(onAllCodesChange);
   const onWorkspaceStatsRef = useRef(onWorkspaceStats);
   const onCanvasMetaRef = useRef(onCanvasMetaChange);
   const onSelectBlockRef = useRef(onSelectBlock);
   const onFlyoutChangeRef = useRef(onFlyoutChange);
   isToolboxCollapsedRef.current = isToolboxCollapsed;
   isCodePanelOpenRef.current = isCodePanelOpen;
+  compareModeRef.current = compareMode;
   isChallengeActiveRef.current = isChallengeActive;
   onCodeChangeRef.current = onCodeChange;
+  onAllCodesChangeRef.current = onAllCodesChange;
   onWorkspaceStatsRef.current = onWorkspaceStats;
   onCanvasMetaRef.current = onCanvasMetaChange;
   onSelectBlockRef.current = onSelectBlock;
@@ -417,8 +427,39 @@ function BlocklyEditor({
     workspace.addChangeListener(handleWorkspaceActivity);
     emitCanvasMeta();
 
-    // --- Real-time debounced code generation ---
+    // --- Real-time debounced code generation & idle multi-target compilation ---
     let codeTimer = null;
+    let idleAllTimer = null;
+    let xmlTimer = null;
+    let lastEmittedBlockCount = -1;
+
+    const flushAllCodes = () => {
+      try {
+        const lang = window._currentLanguage || 'python';
+        syncWorkspaceCompatibilityWarnings(workspace, lang);
+        const { codes, compatibility } = generateAllLanguages(workspace);
+        onCodeChangeRef.current?.(codes[lang] || '');
+        onAllCodesChangeRef.current?.({ codes, compatibility });
+      } catch (err) {
+        console.error('Multi-target code generation error:', err);
+      }
+    };
+
+    const flushXmlStats = () => {
+      try {
+        const blocks = workspace.getAllBlocks(false);
+        let xmlText = '';
+        if (blocks.length > 0) {
+          const xmlDom = Blockly.Xml.workspaceToDom(workspace);
+          xmlText = Blockly.Xml.domToText(xmlDom);
+        }
+        lastEmittedBlockCount = blocks.length;
+        onWorkspaceStatsRef.current?.({ blockCount: blocks.length, xmlText });
+      } catch {
+        // Ignore transient XML serialization errors mid-drag
+      }
+    };
+
     const generateCode = (event) => {
       if (
         event &&
@@ -430,28 +471,35 @@ function BlocklyEditor({
         return;
       }
       clearTimeout(codeTimer);
+      clearTimeout(idleAllTimer);
+      clearTimeout(xmlTimer);
+
       codeTimer = setTimeout(() => {
         try {
           const lang = window._currentLanguage || 'python';
-          let generator = globalThis.Python;
-          if (lang === 'java' && globalThis.Java) {
-            generator = globalThis.Java;
-          } else if (lang === 'javascript' && globalThis.JavaScript) {
-            generator = globalThis.JavaScript;
-          }
-          const generated = generator ? generator.workspaceToCode(workspace) : '';
-          onCodeChangeRef.current?.(generated);
+          syncWorkspaceCompatibilityWarnings(workspace, lang);
+
           const blocks = workspace.getAllBlocks(false);
-          let xmlText = '';
-          try {
-            if (blocks.length > 0) {
-              const xmlDom = Blockly.Xml.workspaceToDom(workspace);
-              xmlText = Blockly.Xml.domToText(xmlDom);
-            }
-          } catch {
-            xmlText = '';
+          if (isCodePanelOpenRef.current && compareModeRef.current) {
+            flushAllCodes();
+          } else {
+            const activeGen =
+              lang === 'java'
+                ? globalThis.Java
+                : lang === 'javascript'
+                ? globalThis.JavaScript
+                : globalThis.Python;
+            const activeSrc = activeGen?.workspaceToCode ? activeGen.workspaceToCode(workspace) : '';
+            onCodeChangeRef.current?.(activeSrc);
+
+            idleAllTimer = setTimeout(flushAllCodes, isCodePanelOpenRef.current ? 80 : 180);
           }
-          onWorkspaceStatsRef.current?.({ blockCount: blocks.length, xmlText });
+
+          if (blocks.length !== lastEmittedBlockCount) {
+            flushXmlStats();
+          } else {
+            xmlTimer = setTimeout(flushXmlStats, 220);
+          }
         } catch (err) {
           console.error("Code generation error:", err);
         }
@@ -481,6 +529,8 @@ function BlocklyEditor({
 
     return () => {
       clearTimeout(codeTimer);
+      clearTimeout(idleAllTimer);
+      clearTimeout(xmlTimer);
       clearTimeout(setupRetryTimer);
       if (iconRafId !== null) cancelAnimationFrame(iconRafId);
       if (parallaxRafId !== null) cancelAnimationFrame(parallaxRafId);
@@ -611,6 +661,21 @@ function BlocklyEditor({
     });
     return () => cancelAnimationFrame(raf);
   }, [isToolboxCollapsed, isCodePanelOpen]);
+
+  // Immediately flush multi-target code when CodePanel opens or Compare-3 mode activates
+  useEffect(() => {
+    const ws = workspaceRef.current;
+    if (!ws || (!isCodePanelOpen && !compareMode)) return;
+    try {
+      const lang = window._currentLanguage || 'python';
+      syncWorkspaceCompatibilityWarnings(ws, lang);
+      const { codes, compatibility } = generateAllLanguages(ws);
+      onCodeChangeRef.current?.(codes[lang] || '');
+      onAllCodesChangeRef.current?.({ codes, compatibility });
+    } catch (err) {
+      console.error('Multi-target sync error:', err);
+    }
+  }, [isCodePanelOpen, compareMode]);
 
   return <div ref={blocklyDiv} className="blockly-editor-surface" />;
 }

@@ -1,4 +1,4 @@
-/* src/components/StudioDock.css — Precision Bottom Command Bar */
+/* src/components/StudioDock.css: Precision Bottom Command Bar */
 
 .studio-dock {
   position: relative;
@@ -7,8 +7,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 8px;
-  border-radius: 14px;
+  padding: 4px 8px;
+  border-radius: 999px;
   background: var(--glass-surface-strong, rgba(255, 255, 255, 0.94));
   border: 1px solid var(--panel-border);
   box-shadow: var(--shadow-float, var(--shadow-lg));
@@ -117,9 +117,15 @@
     gap: 2px;
   }
   .dock-btn {
-    min-inline-size: max(28px, var(--target-size, 24px));
-    min-block-size: max(30px, var(--target-size, 24px));
-    padding: 0 4px;
+    position: relative;
+    min-inline-size: max(32px, var(--target-size, 24px));
+    min-block-size: max(34px, var(--target-size, 24px));
+    padding: 0 5px;
+  }
+  .dock-btn::after {
+    content: '';
+    position: absolute;
+    inset: -5px;
   }
   .dock-mode-pill {
     padding-inline: 6px;

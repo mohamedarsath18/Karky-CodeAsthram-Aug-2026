@@ -154,7 +154,7 @@ javascriptGenerator.forBlock['essentials_list_index_of'] = function(block, gener
   return [`${list}.indexOf(${item})`, gen.ORDER_FUNCTION_CALL];
 };
 
-// ==================== FULL SET OPERATIONS (JavaScript) ====================
+// Set operations (JavaScript)
 
 javascriptGenerator.forBlock['essentials_set_create'] = function(block, generator) {
   const gen = generator || javascriptGenerator;

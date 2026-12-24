@@ -121,15 +121,12 @@ export const getToolboxConfig = (currentLanguage = 'python', options = {}) => {
   const proMode = Boolean(options?.proMode);
   const allLangModules = getLanguageSpecificModules(currentLanguage);
 
-  // JavaScript & Java use clean native-idiomatic modules (zero redundant generic Universal blocks)
+  // Polyglot Studio: Core mode provides ONE unified cross-compiled Core toolbox across Python, JavaScript, and Java
+  // so language switching never removes or alters the student's core building blocks.
   const isNativeLang = currentLanguage === 'javascript' || currentLanguage === 'java';
 
   if (!proMode) {
-    const universalCore = isNativeLang
-      ? []
-      : UNIVERSAL_MODULES.filter((m) => CORE_UNIVERSAL_MODULE_NAMES.has(m.name));
-    const allowedLangNames = CORE_LANGUAGE_MODULE_NAMES[currentLanguage] || new Set();
-    const langCore = allLangModules.filter((m) => allowedLangNames.has(m.name));
+    const universalCore = UNIVERSAL_MODULES.filter((m) => CORE_UNIVERSAL_MODULE_NAMES.has(m.name));
 
     return {
       kind: 'categoryToolbox',
@@ -152,7 +149,6 @@ export const getToolboxConfig = (currentLanguage = 'python', options = {}) => {
           'css-label': 'Core Building Blocks',
         },
         ...renderModules(universalCore),
-        ...renderModules(langCore),
         {
           kind: 'sep',
           'css-container': 'section-divider-language',

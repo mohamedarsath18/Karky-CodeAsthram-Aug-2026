@@ -39,12 +39,15 @@ javaGenerator.forBlock['java_constant'] = function (block, generator) {
     return `final ${type} ${varName} = ${value};\n`;
 };
 
-// Variable assignment (generic)
+// Variable assignment (generic) — emits inferred static Java type once per scope
 javaGenerator.forBlock['essentials_var_set'] = function (block, generator) {
     const varId = block.getFieldValue('VAR');
     const varName = generator.getVariableName ? generator.getVariableName(varId) : (block.getField('VAR') ? block.getField('VAR').getText() : (varId || 'x'));
     const valInput = block.getInput('VALUE') ? 'VALUE' : (block.getInput('VAL') ? 'VAL' : null);
-    const value = valInput ? (generator.valueToCode(block, valInput, Order.ASSIGNMENT) || 'null') : 'null';
+    const value = valInput ? (generator.valueToCode(block, valInput, Order.ASSIGNMENT) || '0') : '0';
+    if (typeof generator.emitJavaVariableAssignment === 'function') {
+        return generator.emitJavaVariableAssignment(varName, value);
+    }
     return `var ${varName} = ${value};\n`;
 };
 
@@ -114,7 +117,10 @@ javaGenerator.forBlock['variables_get'] = function (block, generator) {
 javaGenerator.forBlock['variables_set'] = function (block, generator) {
     const varId = block.getFieldValue('VAR');
     const varName = generator.getVariableName ? generator.getVariableName(varId) : (block.getField('VAR') ? block.getField('VAR').getText() : varId);
-    const value = generator.valueToCode(block, 'VALUE', Order.ASSIGNMENT) || 'null';
+    const value = generator.valueToCode(block, 'VALUE', Order.ASSIGNMENT) || '0';
+    if (typeof generator.emitJavaVariableAssignment === 'function') {
+        return generator.emitJavaVariableAssignment(varName, value);
+    }
     return `var ${varName} = ${value};\n`;
 };
 

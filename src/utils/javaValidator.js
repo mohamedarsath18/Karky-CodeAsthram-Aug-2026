@@ -8,7 +8,7 @@
 const JAVA_BUILTINS = new Set([
   'System', 'out', 'err', 'in', 'println', 'print', 'printf',
   'String', 'Integer', 'Double', 'Boolean', 'Character', 'Math', 'Object', 'Void',
-  'Scanner', 'ArrayList', 'HashMap', 'HashSet', 'List', 'Map', 'Set',
+  'Scanner', 'ArrayList', 'HashMap', 'HashSet', 'List', 'Map', 'Set', 'Objects',
   'Arrays', 'Collections', 'Collectors', 'IntStream', 'Random', 'MapHelper',
   'Exception', 'RuntimeException', 'ArithmeticException', 'NullPointerException', 'IndexOutOfBoundsException',
   'Main', 'args', 'true', 'false', 'null', 'this', 'super', 'var', 'new', 'return',

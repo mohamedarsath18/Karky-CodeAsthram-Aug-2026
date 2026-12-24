@@ -1,8 +1,6 @@
 import { pythonGenerator as Python } from 'blockly/python';
 
-// ==============================================================================
-// OOP Extended Generators - Object Member Access & Method Calls
-// ==============================================================================
+// OOP extended generators: object member access and method calls
 
 // Issue 1: Set object attribute using self
 Python.forBlock['oop_self_set_attribute'] = function (block) {

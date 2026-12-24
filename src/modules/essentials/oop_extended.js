@@ -1,8 +1,6 @@
 import * as Blockly from "blockly/core";
 
-// ==============================================================================
-// OOP Extended Blocks - Object Member Access & Method Calls
-// ==============================================================================
+// OOP extended blocks: object member access and method calls
 
 Blockly.defineBlocksWithJsonArray([
     // Issue 1: Access/assign object variables using self

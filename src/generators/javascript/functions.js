@@ -21,6 +21,12 @@ javascriptGenerator.forBlock['js_function_call'] = function(block, generator) {
   return `${name}(${args});\n`;
 };
 
+javascriptGenerator.forBlock['js_function_call_expr'] = function(block, generator) {
+  const name = block.getFieldValue('NAME') || 'myFunction';
+  const args = generator.valueToCode(block, 'ARGS', generator.ORDER_NONE) || '';
+  return [`${name}(${args})`, generator.ORDER_FUNCTION_CALL];
+};
+
 javascriptGenerator.forBlock['js_return'] = function(block, generator) {
   const val = generator.valueToCode(block, 'VALUE', generator.ORDER_NONE) || '';
   return `return ${val};\n`;

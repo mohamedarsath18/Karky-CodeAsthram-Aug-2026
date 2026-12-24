@@ -1,13 +1,9 @@
 import * as Blockly from "blockly/core";
 
-// ==============================================================================
-// Built-in Data Structure Methods - Issue 6
-// ==============================================================================
+// Built-in data structure block definitions
 
 Blockly.defineBlocksWithJsonArray([
-    // ============================================================================
-    // List Methods
-    // ============================================================================
+    // List methods
     {
         "type": "list_method_append",
         "message0": "%1 . append ( %2 )",
@@ -134,9 +130,7 @@ Blockly.defineBlocksWithJsonArray([
         "helpUrl": "https://docs.python.org/3/tutorial/datastructures.html#more-on-lists"
     },
 
-    // ============================================================================
-    // Tuple Methods
-    // ============================================================================
+    // Tuple methods
     {
         "type": "tuple_method_count",
         "message0": "%1 . count ( %2 )",
@@ -162,9 +156,7 @@ Blockly.defineBlocksWithJsonArray([
         "helpUrl": "https://docs.python.org/3/tutorial/datastructures.html#tuples-and-sequences"
     },
 
-    // ============================================================================
-    // Set Methods
-    // ============================================================================
+    // Set methods
     {
         "type": "set_method_add",
         "message0": "%1 . add ( %2 )",
@@ -277,9 +269,7 @@ Blockly.defineBlocksWithJsonArray([
         "helpUrl": "https://docs.python.org/3/tutorial/datastructures.html#sets"
     },
 
-    // ============================================================================
-    // Dictionary Methods
-    // ============================================================================
+    // Dictionary methods
     {
         "type": "dict_method_get",
         "message0": "%1 . get ( %2 , %3 )",

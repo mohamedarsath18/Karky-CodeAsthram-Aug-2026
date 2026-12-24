@@ -1,6 +1,4 @@
-/* ==========================================================================
-   MODERN STUDIO TOAST NOTIFICATION (Docked clear above StudioDock)
-   ========================================================================== */
+/* Studio toast notification docked above bottom HUD */
 
 .modern-toast-card {
   position: fixed;
@@ -10,13 +8,11 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 16px;
-  background: var(--glass-surface-strong, rgba(24, 32, 48, 0.985));
+  padding: 9px 14px;
+  background: var(--surface-1, rgba(24, 32, 48, 0.985));
   border: 1px solid var(--panel-border, rgba(226, 232, 240, 0.2));
-  border-radius: 999px;
-  box-shadow: var(--shadow-float, 0 14px 34px rgba(17, 20, 28, 0.34));
-  backdrop-filter: blur(14px) saturate(1.2);
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg, 0 12px 28px rgba(17, 20, 28, 0.24));
   color: var(--text, #eef2f7);
   z-index: 99999;
   user-select: none;
@@ -39,19 +35,26 @@
 }
 
 .toast-close-btn {
+  position: relative;
   appearance: none;
   border: none;
   background: transparent;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   cursor: pointer;
   color: var(--muted-text, #94a3b8);
   margin-left: 2px;
   transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.toast-close-btn::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .toast-close-btn:hover {

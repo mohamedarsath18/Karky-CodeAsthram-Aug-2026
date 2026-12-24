@@ -1,6 +1,4 @@
-/* ==========================================================================
-   INTERACTIVE TUTORIALS & GUIDED WALKTHROUGH STYLES
-   ========================================================================== */
+/* Interactive tutorials and guided walkthrough styles */
 
 /* === Guided Walkthrough Target Spotlight & Readiness Pill === */
 .tutorial-target-category {
@@ -42,12 +40,10 @@
   width: 420px;
   max-width: calc(100vw - 40px);
   max-height: calc(100dvh - 178px);
-  background: var(--glass-surface-strong, rgba(15, 23, 42, 0.94));
-  backdrop-filter: blur(18px) saturate(1.25);
-  -webkit-backdrop-filter: blur(18px) saturate(1.25);
+  background: var(--surface-1, #0f172a);
   border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.14));
   border-radius: 16px;
-  box-shadow: var(--shadow-float, 0 16px 40px rgba(0, 0, 0, 0.5));
+  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.4));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -61,17 +57,6 @@
   .main-layout.code-panel-open .walkthrough-guide-panel {
     right: min(524px, calc(100vw - 450px));
   }
-}
-
-.walkthrough-guide-panel::before {
-  content: '';
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 2px;
-  background: var(--primary-500, #3B5BDB);
-  pointer-events: none;
-  z-index: 2;
 }
 
 [data-theme="light"] .walkthrough-guide-panel {
@@ -548,12 +533,10 @@
 /* === Compact Docked Tutorial Bar === */
 .walkthrough-compact-bar {
   position: fixed;
-  bottom: max(24px, env(safe-area-inset-bottom, 0px));
-  right: max(28px, env(safe-area-inset-right, 0px));
-  background: rgba(15, 23, 42, 0.95);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  bottom: max(112px, calc(104px + env(safe-area-inset-bottom, 0px)));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  background: #0f172a;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
   padding: 6px 12px;
   display: flex;
@@ -572,6 +555,12 @@
 }
 
 .compact-info {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1096,5 +1085,14 @@
     background: Highlight;
     color: HighlightText;
     border-color: Highlight;
+  }
+}
+
+@media (max-width: 720px) {
+  .walkthrough-compact-bar {
+    left: 8px;
+    right: 8px;
+    bottom: max(114px, calc(106px + env(safe-area-inset-bottom, 0px)));
+    justify-content: space-between;
   }
 }

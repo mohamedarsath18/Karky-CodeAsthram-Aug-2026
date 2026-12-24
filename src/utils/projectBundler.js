@@ -168,3 +168,41 @@ export function downloadLocalIdeBundle({ code = '', language = 'python', runtime
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   return true;
 }
+
+/**
+ * Builds archive entries for all 3 simultaneous generated languages plus workspace XML.
+ */
+export function buildPolyglotEntries({ codes = {}, xmlText = '' } = {}) {
+  const entries = [
+    { name: 'script.py', content: String(codes.python || '# Empty Python workspace\n') },
+    { name: 'script.js', content: String(codes.javascript || '// Empty JavaScript workspace\n') },
+    { name: 'Main.java', content: String(codes.java || '// Empty Java workspace\n') },
+    {
+      name: 'README.md',
+      content: `# CodeAsthram Polyglot Bundle\n\nGenerated simultaneously from one visual block project.\n\n## Run Locally\n- Python: \`python3 script.py\`\n- JavaScript: \`node script.js\`\n- Java: \`javac Main.java && java Main\`\n`,
+    },
+  ];
+  if (xmlText && xmlText.includes('<block')) {
+    entries.push({ name: 'workspace.xml', content: xmlText });
+  }
+  return entries;
+}
+
+/**
+ * Exports all 3 simultaneous generated languages (`script.py`, `script.js`, `Main.java`)
+ * plus optional `workspace.xml` and README inside a single ZIP archive.
+ */
+export function downloadPolyglotBundle({ codes = {}, xmlText = '' } = {}) {
+  if (typeof document === 'undefined' || typeof URL?.createObjectURL !== 'function') return false;
+  const entries = buildPolyglotEntries({ codes, xmlText });
+  const blob = createZipBlob(entries);
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'codeasthram-polyglot-project.zip';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}

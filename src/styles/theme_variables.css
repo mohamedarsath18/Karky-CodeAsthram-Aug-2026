@@ -1,8 +1,6 @@
 /* src/styles/theme_variables.css */
 
-/* =========================================================================
-   DESIGN SYSTEM TOKENS — Architectural Studio (Alabaster & Obsidian)
-   ========================================================================= */
+/* Design system tokens: Architectural Studio (Alabaster and Obsidian) */
 :root {
   color-scheme: light dark;
   --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -70,9 +68,7 @@
   color-scheme: light;
 }
 
-/* =========================================================================
-   LIGHT MODE: Architectural Warm Stone-Alabaster & Indigo Graphite
-   ========================================================================= */
+/* Light mode: warm stone-alabaster palette */
 :root,
 [data-theme="light"] {
   --primary-500: #3B5BDB;
@@ -166,9 +162,7 @@
   accent-color: var(--primary-500);
 }
 
-/* =========================================================================
-   DARK MODE: Lifted Slate-Night Studio (Clear Hierarchy & Practical Contrast)
-   ========================================================================= */
+/* Dark mode: lifted slate-night studio palette */
 [data-theme="dark"] {
   --primary-500: #7B96FF;
   --primary-600: #99B0FF;
@@ -268,7 +262,7 @@
 }
 
 [data-theme="dark"] {
-  --syntax-comment: #717889;
+  --syntax-comment: #8C96A8;
   --syntax-punctuation: #A1A7B5;
   --syntax-tag: #FB7185;
   --syntax-number: #FBBF24;

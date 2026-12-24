@@ -24,6 +24,23 @@ if (!globalThis.Blockly) {
 // Make JavaScript generator available globally
 globalThis.JavaScript = javascriptGenerator;
 
+// Track declared variables per generation pass so `variables_set` emits `let` once
+const originalJsInit = javascriptGenerator.init;
+javascriptGenerator.init = function(workspace) {
+  originalJsInit.call(this, workspace);
+  this.declaredJsVars_ = new Set();
+};
+
+javascriptGenerator.emitJsVarSet = function(varName, valueExpr) {
+  const cleanName = String(varName || 'x').trim() || 'x';
+  if (!this.declaredJsVars_) this.declaredJsVars_ = new Set();
+  if (!this.declaredJsVars_.has(cleanName)) {
+    this.declaredJsVars_.add(cleanName);
+    return `let ${cleanName} = ${valueExpr};\n`;
+  }
+  return `${cleanName} = ${valueExpr};\n`;
+};
+
 // Clean finish method preventing redundant top-level var declarations
 javascriptGenerator.finish = function(code) {
   if (javascriptGenerator.definitions_) {

@@ -31,15 +31,36 @@ javaGenerator.forBlock['essentials_logic_not'] = function (block, generator) {
     return ['!' + value, Order.LOGICAL_NOT];
 };
 
-// Comparison (equals, not equals)
+// Comparison (equals, not equals, relational)
 javaGenerator.forBlock['essentials_compare'] = function (block, generator) {
     const OPERATORS = {
         'EQ': ' == ',
-        'NEQ': ' != '
+        'NEQ': ' != ',
+        'LT': ' < ',
+        'LTE': ' <= ',
+        'GT': ' > ',
+        'GTE': ' >= '
     };
-    const operator = OPERATORS[block.getFieldValue('OP')] || ' == ';
+    const opKey = block.getFieldValue('OP') || 'EQ';
+    const operator = OPERATORS[opKey] || ' == ';
     const a = generator.valueToCode(block, 'A', Order.EQUALITY) || 'null';
     const b = generator.valueToCode(block, 'B', Order.EQUALITY) || 'null';
+    if (opKey === 'EQ' || opKey === 'NEQ') {
+        const aType = generator.javaTypeInfo_?.varTypes?.get(a.trim());
+        const bType = generator.javaTypeInfo_?.varTypes?.get(b.trim());
+        const looksStringOrObj =
+            /^"[\s\S]*"$/.test(a.trim()) ||
+            /^"[\s\S]*"$/.test(b.trim()) ||
+            aType === 'String' ||
+            bType === 'String' ||
+            aType === 'Object' ||
+            bType === 'Object';
+        if (looksStringOrObj) {
+            generator.addImport?.('java.util.Objects');
+            const eqExpr = `Objects.equals(${a}, ${b})`;
+            return [opKey === 'NEQ' ? `!${eqExpr}` : eqExpr, Order.FUNCTION_CALL];
+        }
+    }
     return [a + operator + b, Order.EQUALITY];
 };
 
@@ -93,12 +114,38 @@ javaGenerator.forBlock['essentials_assert'] = function (block, generator) {
 javaGenerator.forBlock['control_match'] = function (block, generator) {
     const vInput = block.getInput('VALUE') ? 'VALUE' : (block.getInput('EXPR') ? 'EXPR' : null);
     const val = vInput ? (generator.valueToCode(block, vInput, Order.NONE) || 'null') : 'null';
-    const cases = generator.statementToCode(block, 'CASES') || '';
-    return `switch (${val}) {\n${cases}}\n`;
+    if (block.getInput('CASES')) {
+        const cases = generator.statementToCode(block, 'CASES') || '';
+        return `switch (${val}) {\n${cases}}\n`;
+    }
+    let code = `switch (${val}) {\n`;
+    for (let i = 0; i < (block.caseCount_ || 0); i++) {
+        const cIn = block.getInput('CASE' + i) ? 'CASE' + i : (block.getInput('VAL' + i) ? 'VAL' + i : null);
+        const sIn = block.getInput('DO' + i) ? 'DO' + i : (block.getInput('STACK' + i) ? 'STACK' + i : null);
+        const caseVal = cIn ? (generator.valueToCode(block, cIn, Order.NONE) || '0') : '0';
+        const caseBody = sIn ? generator.statementToCode(block, sIn) : '';
+        code += `    case ${caseVal}:\n${generator.prefixLines(caseBody, '        ')}        break;\n`;
+    }
+    if (block.defaultCount_) {
+        const dIn = block.getInput('DEFAULT') ? 'DEFAULT' : (block.getInput('ELSE') ? 'ELSE' : null);
+        const defBody = dIn ? generator.statementToCode(block, dIn) : '';
+        code += `    default:\n${generator.prefixLines(defBody, '        ')}        break;\n`;
+    }
+    code += '}\n';
+    return code;
 };
 
 javaGenerator.forBlock['control_logical_combine'] = function (block, generator) {
-    const op = block.getFieldValue('OP') || 'AND';
+    const op = block.getFieldValue('LOGICAL_OP') || block.getFieldValue('OP') || 'AND';
+    if (block.getInput('LEFT') || block.getInput('A')) {
+        const lIn = block.getInput('LEFT') ? 'LEFT' : 'A';
+        const left = generator.valueToCode(block, lIn, Order.LOGICAL_AND) || 'false';
+        if (op === 'NOT') return [`!(${left})`, Order.LOGICAL_NOT];
+        const rIn = block.getInput('RIGHT') ? 'RIGHT' : (block.getInput('B') ? 'B' : null);
+        const right = rIn ? (generator.valueToCode(block, rIn, Order.LOGICAL_AND) || 'false') : 'false';
+        const sep = op === 'OR' ? ' || ' : ' && ';
+        return [`(${left}${sep}${right})`, Order.LOGICAL_AND];
+    }
     const elements = [];
     let i = 0;
     while (block.getInput('ITEM' + i) || block.getInput('ADD' + i)) {

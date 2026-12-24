@@ -56,6 +56,65 @@ export function saveAutosavedWorkspace(language, xml) {
   }
 }
 
+const SHARED_PROJECT_KEY = 'codeasthram-project-v3';
+const ACTIVE_LANG_KEY = 'codeasthram-active-lang-v1';
+
+/**
+ * Loads the unified cross-language studio project (`codeasthram-project-v3`),
+ * migrating seamlessly from legacy per-language autosaves if present.
+ */
+export function loadSharedWorkspaceProject() {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SHARED_PROJECT_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      const lang = VALID_LANGUAGES.has(parsed?.activeLanguage) ? parsed.activeLanguage : 'python';
+      if (parsed && typeof parsed.xml === 'string' && parsed.xml.includes('<block')) {
+        return { language: lang, xml: parsed.xml, savedAt: parsed.savedAt || Date.now(), source: 'shared' };
+      }
+    }
+    const legacy = loadAutosavedWorkspace();
+    const savedLang = window.localStorage.getItem(ACTIVE_LANG_KEY);
+    if (legacy) {
+      return {
+        language: VALID_LANGUAGES.has(savedLang) ? savedLang : legacy.language,
+        xml: legacy.xml,
+        savedAt: legacy.savedAt || Date.now(),
+        source: 'legacy',
+      };
+    }
+    if (savedLang && VALID_LANGUAGES.has(savedLang)) {
+      return { language: savedLang, xml: '', savedAt: Date.now(), source: 'lang-only' };
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return null;
+}
+
+/**
+ * Saves the single shared workspace XML alongside the student's active target language.
+ */
+export function saveSharedWorkspaceProject(activeLanguage = 'python', xml = '') {
+  if (typeof window === 'undefined') return;
+  const lang = VALID_LANGUAGES.has(activeLanguage) ? activeLanguage : 'python';
+  try {
+    window.localStorage.setItem(ACTIVE_LANG_KEY, lang);
+    if (typeof xml === 'string' && xml.includes('<block')) {
+      window.localStorage.setItem(
+        SHARED_PROJECT_KEY,
+        JSON.stringify({ activeLanguage: lang, xml, savedAt: Date.now() })
+      );
+      saveAutosavedWorkspace(lang, xml);
+    } else {
+      window.localStorage.removeItem(SHARED_PROJECT_KEY);
+    }
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 /**
  * Clears saved workspace session for one language, or all languages when omitted.
  */
@@ -71,6 +130,7 @@ export function clearAutosavedWorkspace(targetLanguage = null) {
       return;
     }
     window.localStorage.removeItem(AUTOSAVE_KEY);
+    window.localStorage.removeItem(SHARED_PROJECT_KEY);
     VALID_LANGUAGES.forEach((lang) => window.localStorage.removeItem(`${LANG_AUTOSAVE_PREFIX}${lang}`));
   } catch {
     // Ignore storage errors

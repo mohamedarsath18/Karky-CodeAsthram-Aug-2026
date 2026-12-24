@@ -52,7 +52,7 @@ export function evaluateChallengeSolution(challenge, code, language = 'python', 
     const pilot = sim.finalState?.pilot;
     const maze = sim.finalState?.maze;
     const hasMissionBeacon = Boolean(challenge?.stageContext?.pilot?.beacon);
-    let friendlyFeedback = sim.error || 'Could not simulate blocks — check for infinite loops or empty code.';
+    let friendlyFeedback = sim.error || 'Could not simulate blocks: check for infinite loops or empty code.';
 
     if (kind === 'pilot' && pilot?.crashed) {
       friendlyFeedback =
@@ -64,7 +64,7 @@ export function evaluateChallengeSolution(challenge, code, language = 'python', 
         'Rover kept bumping into the wall! Check your turns or add a path sensor condition.';
     } else if (sim.stoppedReason === 'infinite_loop' || sim.stoppedReason === 'maze_spin') {
       friendlyFeedback =
-        'Your loop kept repeating without finishing — check the repeat-until condition or add movement inside the loop.';
+        'Your loop kept repeating without finishing: check the repeat-until condition or add movement inside the loop.';
     }
 
     return {
@@ -102,7 +102,7 @@ export function evaluateChallengeSolution(challenge, code, language = 'python', 
     const pct = Math.round(coverage * 100);
     feedback = passed
       ? `Blueprint matched (${pct}% accuracy)!`
-      : `Drawn shape matched ${pct}% of the dashed blueprint — check side length or turn angle.`;
+      : `Drawn shape matched ${pct}% of the dashed blueprint: check side length or turn angle.`;
   } else if (kind === 'pilot') {
     const p = sim.finalState?.pilot;
     const hasMissionBeacon = Boolean(challenge?.stageContext?.pilot?.beacon);
@@ -115,7 +115,7 @@ export function evaluateChallengeSolution(challenge, code, language = 'python', 
       ? 'Drone hit a hazard or boundary wall! Adjust your angle condition.'
       : hasMissionBeacon && !p?.hasBeacon
       ? 'Fly to pick up the amber beacon before heading to the green landing ring.'
-      : 'Keep looping — steer toward the green landing ring until reached goal?';
+      : 'Keep looping: steer toward the green landing ring until reached goal?';
   } else if (kind === 'music') {
     const expected = challenge?.expectedPitches || [];
     const actual = (sim.finalState?.notes || []).filter((n) => !n.isRest).map((n) => n.pitch);

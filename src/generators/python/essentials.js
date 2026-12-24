@@ -50,8 +50,12 @@ Python.forBlock['essentials_function_def'] = function (block) {
     params = state.params || [];
   }
 
-  const branch = Python.statementToCode(block, 'DO');
-  const returnValue = Python.valueToCode(block, 'RETURN', Python.ORDER_NONE) || '';
+  const branch = block.getInput('DO')
+    ? Python.statementToCode(block, 'DO')
+    : (block.getInput('STACK') ? Python.statementToCode(block, 'STACK') : '');
+  const returnValue = block.getInput('RETURN')
+    ? (Python.valueToCode(block, 'RETURN', Python.ORDER_NONE) || '')
+    : '';
 
   let code = `def ${functionName}(${params.join(', ')}):\n`;
   code += branch || '  pass\n';

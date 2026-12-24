@@ -110,11 +110,6 @@ export default function CodeExecutionModal({
       {/* Terminal Header */}
       <div className="code-execution-modal-header">
         <div className="terminal-header-left">
-          <div className="terminal-dots" aria-hidden="true">
-            <span className="dot dot-red" />
-            <span className="dot dot-yellow" />
-            <span className="dot dot-green" />
-          </div>
           <div className="terminal-title-group">
             <ConsoleIcon size={17} className="terminal-icon" />
             <h1 id="exec-console-title" className="terminal-title">Execution Console</h1>

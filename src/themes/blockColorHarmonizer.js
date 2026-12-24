@@ -370,18 +370,18 @@ for (const mod of [
 }
 
 const PREFIX_FALLBACKS = [
-  [/^(?:variables_|js_var|java_var|java_primitive|java_type_cast|java_constant|js_typeof|js_type_convert|essentials_var|essentials_scope|essentials_cast|essentials_type_of|essentials_is_instance|essentials_import)/, 'variable_blocks'],
-  [/^(?:text_print|essentials_print|essentials_log|essentials_safe_input|essentials_input|js_console|js_prompt|js_alert|java_print|java_printf|java_scanner|requests_|http_)/, 'io_blocks'],
-  [/^(?:text|java_string)/, 'text_blocks'],
-  [/^(?:math_number_property|logic|if_|js_if|java_if|js_logic|js_switch|js_nullish|js_optional|js_try|js_throw|js_async|js_await|java_try|java_throw|control_if|control_condition|control_logical|control_match|control_case|control_switch|control_try|control_raise|control_pass|essentials_bool|essentials_logic|essentials_num_compare|essentials_in|essentials_ternary|essentials_assert)/, 'logic_blocks'],
-  [/^(?:math|essentials_num|essentials_math|js_math|java_math|numpy_|sklearn_|control_math|control_decimal|control_fraction|control_complex|control_accumulate)/, 'math_blocks'],
-  [/^(?:controls_|control_for|control_while|control_flow|js_for|js_while|js_break|java_for|java_do_while|java_break|concurrency_|asyncio_)/, 'loop_blocks'],
-  [/^(?:procedures_|js_function|js_arrow|js_return|java_method|essentials_function|control_return|control_lambda|control_partial|control_function|functions_callable|control_list_comp|control_dict_comp|control_dict_zip|control_set_comp|control_gen)/, 'procedure_blocks'],
-  [/^(?:lists_|essentials_list|essentials_tuple|tuples_|js_array|java_array|pandas_|matplotlib_|seaborn_|dataframe_|sorted_|list_sort|key_|multi_key|reverse_|argsort|sorting_|heapq_)/, 'list_blocks'],
-  [/^(?:essentials_dict|essentials_set|essentials_registry|js_object|js_json|js_map|js_set|java_hashmap|java_hashset|sqlalchemy_|json_)/, 'dict_blocks'],
-  [/^(?:oop_|java_class|java_field|java_instantiate|js_class|js_constructor|js_instantiate)/, 'oop_blocks'],
-  [/^(?:turtle_|graphics_|stage_play|stage_rest|stage_say|stage_metric)/, 'stage_blocks'],
-  [/^stage_/, 'sensor_blocks'],
+  [/^(?:core_dataclass|core_enum|oop_|java_class|java_field|java_instantiate|js_class|js_constructor|js_instantiate|enterprise_odoo_)/, 'oop_blocks'],
+  [/^(?:variables_|js_var|java_var|java_primitive|java_type_cast|java_constant|js_typeof|js_type_convert|essentials_var|essentials_scope|essentials_cast|essentials_type_of|essentials_is_instance|essentials_import|core_|builtins_|pydantic_)/, 'variable_blocks'],
+  [/^(?:text_print|essentials_print|essentials_log|essentials_safe_input|essentials_input|js_console|js_prompt|js_alert|java_print|java_printf|java_scanner|requests_|http_|io_|file_|csv_|filesystem_|system_|pathlib_|os_|sys_|net_|async_http_|argparse_|logging_|monitoring_|serialization_|storage_|db_|sqlite_|beautifulsoup_|automation_)/, 'io_blocks'],
+  [/^(?:text|java_string|python_text|i18n_|re_|media_nlp)/, 'text_blocks'],
+  [/^(?:math_number_property|python_boolean|logic|if_|js_if|java_if|js_logic|js_switch|js_nullish|js_optional|js_try|js_throw|js_async|js_await|java_try|java_throw|control_if|control_condition|control_logical|control_match|control_case|control_switch|control_try|control_raise|control_pass|control_assert|essentials_bool|essentials_logic|essentials_num_compare|essentials_in|essentials_ternary|essentials_assert|async_|testing_|tools_|unittest_|security_)/, 'logic_blocks'],
+  [/^(?:math|python_number|num_|essentials_num|essentials_math|js_math|java_math|numpy_|sklearn_|torch_|tensorflow_|keras_|transformers_|control_math|control_decimal|control_fraction|control_complex|control_accumulate|enterprise_quant_)/, 'math_blocks'],
+  [/^(?:controls_|loops_|control_for|control_while|control_loop|control_flow|js_for|js_while|js_break|java_for|java_do_while|java_break|concurrency_|asyncio_|itertools_)/, 'loop_blocks'],
+  [/^(?:procedures_|functions_|js_function|js_arrow|js_return|java_method|essentials_function|control_return|control_lambda|control_partial|control_function|control_list_comp|control_dict_comp|control_dict_zip|control_set_comp|control_gen|dict_zip_comp_|fastapi_)/, 'procedure_blocks'],
+  [/^(?:data_structures_frozen_list|lists_|list_|tuples_|tuple_|python_list|essentials_list|essentials_tuple|essentials_range|js_array|java_array|collections_|pandas_|matplotlib_|seaborn_|dataframe_|series_|timeseries_|missing_data_|combine_dataframes|validate_property|sorted_|stable_sort_|list_sort|key_|multi_key|reverse_|argsort|sorting_|heapq_)/, 'list_blocks'],
+  [/^(?:python_dict|python_key_value|essentials_dict|essentials_set|essentials_registry|dicts_|dict_|set_|data_structures_|datetime_|time_|js_object|js_json|js_map|js_set|java_hashmap|java_hashset|sqlalchemy_|json_)/, 'dict_blocks'],
+  [/^(?:turtle_|graphics_|pillow_|cv2_|media_|stage_play|stage_rest|stage_say|stage_metric)/, 'stage_blocks'],
+  [/^(?:stage_|enterprise_ros_)/, 'sensor_blocks'],
 ];
 
 /**

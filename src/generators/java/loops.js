@@ -57,7 +57,8 @@ javaGenerator.forBlock['controls_whileUntil'] = function (block, generator) {
 
 // For loop with range
 javaGenerator.forBlock['controls_for'] = function (block, generator) {
-    const variable = generator.nameDB_.getName(block.getFieldValue('VAR'), 'VARIABLE');
+    const varId = block.getFieldValue('VAR');
+    const variable = generator.getVariableName ? generator.getVariableName(varId) : (block.getField('VAR') ? block.getField('VAR').getText() : (varId || 'i'));
     const from = getValue(generator, block, Order.NONE, 'FROM', 'START') || '0';
     const to = getValue(generator, block, Order.NONE, 'TO', 'END') || '10';
     const by = getValue(generator, block, Order.NONE, 'BY', 'STEP') || '1';
@@ -67,7 +68,8 @@ javaGenerator.forBlock['controls_for'] = function (block, generator) {
 
 // For each loop
 javaGenerator.forBlock['controls_forEach'] = function (block, generator) {
-    const variable = generator.nameDB_.getName(block.getFieldValue('VAR'), 'VARIABLE');
+    const varId = block.getFieldValue('VAR');
+    const variable = generator.getVariableName ? generator.getVariableName(varId) : (block.getField('VAR') ? block.getField('VAR').getText() : (varId || 'item'));
     const list = getValue(generator, block, Order.NONE, 'LIST', 'COLLECTION') || 'new ArrayList<>()';
     const branch = getStatement(generator, block, 'DO', 'STACK', 'BODY');
     return `for (var ${variable} : ${list}) {\n${branch}}\n`;

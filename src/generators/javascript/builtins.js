@@ -141,58 +141,6 @@ javascriptGenerator.forBlock['essentials_log_info'] = function(block, generator)
   return `console.info(${msg});\n`;
 };
 
-javascriptGenerator.forBlock['math_number'] = function(block) {
-  const num = Number(block.getFieldValue('NUM') || 0);
-  return [String(num), javascriptGenerator.ORDER_ATOMIC];
-};
-
-javascriptGenerator.forBlock['essentials_num_literal'] = function(block) {
-  const num = Number(block.getFieldValue('NUM') || 0);
-  return [String(num), javascriptGenerator.ORDER_ATOMIC];
-};
-
-javascriptGenerator.forBlock['essentials_num_arithmetic'] = function(block, generator) {
-  const gen = generator || javascriptGenerator;
-  const a = getValue(gen, block, gen.ORDER_NONE, 'A', 'NUM1') || '0';
-  const op = block.getFieldValue('OP') || '+';
-  const b = getValue(gen, block, gen.ORDER_NONE, 'B', 'NUM2') || '0';
-  return [`${a} ${op} ${b}`, gen.ORDER_ADDITION];
-};
-
-javascriptGenerator.forBlock['essentials_num_neg'] = function(block, generator) {
-  const gen = generator || javascriptGenerator;
-  const val = getValue(gen, block, gen.ORDER_UNARY_PREFIX, 'NUM', 'VALUE', 'A') || '0';
-  return [`-${val}`, gen.ORDER_UNARY_PREFIX];
-};
-
-javascriptGenerator.forBlock['essentials_num_abs'] = function(block, generator) {
-  const gen = generator || javascriptGenerator;
-  const val = getValue(gen, block, gen.ORDER_NONE, 'NUM', 'VALUE', 'A') || '0';
-  return [`Math.abs(${val})`, gen.ORDER_FUNCTION_CALL];
-};
-
-javascriptGenerator.forBlock['essentials_num_round'] = function(block, generator) {
-  const gen = generator || javascriptGenerator;
-  const val = getValue(gen, block, gen.ORDER_NONE, 'NUM', 'VALUE', 'A') || '0';
-  return [`Math.round(${val})`, gen.ORDER_FUNCTION_CALL];
-};
-
-javascriptGenerator.forBlock['essentials_num_clamp'] = function(block, generator) {
-  const gen = generator || javascriptGenerator;
-  const val = getValue(gen, block, gen.ORDER_NONE, 'VALUE', 'NUM', 'VAL') || '0';
-  const min = getValue(gen, block, gen.ORDER_NONE, 'MIN', 'LOW') || '0';
-  const max = getValue(gen, block, gen.ORDER_NONE, 'MAX', 'HIGH') || '100';
-  return [`Math.min(Math.max(${val}, ${min}), ${max})`, gen.ORDER_FUNCTION_CALL];
-};
-
-javascriptGenerator.forBlock['essentials_num_compare'] = function(block, generator) {
-  const gen = generator || javascriptGenerator;
-  const a = getValue(gen, block, gen.ORDER_NONE, 'A', 'NUM1') || '0';
-  const op = block.getFieldValue('OP') || '===';
-  const b = getValue(gen, block, gen.ORDER_NONE, 'B', 'NUM2') || '0';
-  return [`${a} ${op} ${b}`, gen.ORDER_RELATIONAL];
-};
-
 javascriptGenerator.forBlock['essentials_num_min'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
   const a = getValue(gen, block, gen.ORDER_NONE, 'A', 'NUM1') || '0';

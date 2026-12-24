@@ -122,6 +122,11 @@ export function injectCategoryIcons(iconMap, rootEl = null) {
     const leftGroup = document.createElement('div');
     leftGroup.className = 'category-left-group';
 
+    const spec = resolveCategorySpec(text);
+    categoryEl.style.setProperty('--cat-accent', spec.hex);
+    categoryEl.style.setProperty('--cat-accent-bg', hexToRgba(spec.hex, 0.10));
+    categoryEl.style.setProperty('--cat-accent-bg-dark', hexToRgba(spec.hex, 0.17));
+
     const pod = document.createElement('div');
     pod.className = `category-icon-pod category-pod-${slug}`;
     const tint = resolvePodTint(text);

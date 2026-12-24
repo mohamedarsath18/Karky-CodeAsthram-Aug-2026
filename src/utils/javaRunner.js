@@ -104,28 +104,122 @@ export function transpileJavaToJS(javaCode) {
   // 9. Convert Java index-based for loop type FIRST: `for (int i = 0; ...)` -> `for (let i = 0; ...)`
   js = js.replace(/for\s*\(\s*(?:int|double|float|long|var)\s+([a-zA-Z_]\w*)\s*=/g, 'for (let $1 =');
 
-  // 10. Convert Java variable declarations: `int x;`, `var a;`, `String s = "val";`, `Calculator calc = ...;`
-  js = js.replace(/^(?:\s*)(?:var|int|double|float|long|short|byte|boolean|char|String|Object|ArrayList|HashMap|HashSet|List|Map|Set|[A-Z]\w*)(?:<[^>]+>)?\s+([a-zA-Z_]\w*)\s*;/gm, (match, vName) => {
+  // 10. Convert Java field/variable declarations (`private static int x = 0;`, `final String s = "a";`, `int x;`)
+  js = js.replace(/^(?:\s*)(?:(?:public|private|protected)\s+)?(?:static\s+)?(final\s+)?(?:var|int|double|float|long|short|byte|boolean|char|String|Object|ArrayList|HashMap|HashSet|List|Map|Set|[A-Z]\w*)(?:<[^>]+>)?\s+([a-zA-Z_]\w*)\s*;/gm, (match, isFinal, vName) => {
     if (['return', 'if', 'while', 'for', 'let', 'const', 'var', 'function', 'class', 'switch', 'break', 'continue'].includes(vName)) return match;
     return `let ${vName};`;
   });
-  js = js.replace(/^(?:\s*)(?:var|int|double|float|long|short|byte|boolean|char|String|Object|ArrayList|HashMap|HashSet|List|Map|Set|[A-Z]\w*)(?:<[^>]+>)?\s+([a-zA-Z_]\w*)\s*=/gm, (match, vName) => {
+  js = js.replace(/^(?:\s*)(?:(?:public|private|protected)\s+)?(?:static\s+)?(final\s+)?(?:var|int|double|float|long|short|byte|boolean|char|String|Object|ArrayList|HashMap|HashSet|List|Map|Set|[A-Z]\w*)(?:<[^>]+>)?\s+([a-zA-Z_]\w*)\s*=/gm, (match, isFinal, vName) => {
     if (['return', 'if', 'while', 'for', 'let', 'const', 'var', 'function', 'class', 'switch', 'break', 'continue'].includes(vName)) return match;
-    return `let ${vName} =`;
+    return `${isFinal ? 'const' : 'let'} ${vName} =`;
   });
+
+  // 10b. Convert Java catch blocks (`catch (Exception e)` -> `catch (e)`) and re-throw interactive Scanner pause signals
+  js = js.replace(
+    /\bcatch\s*\(\s*[A-Za-z_][\w.<>\s|]*\s+([A-Za-z_]\w*)\s*\)\s*\{/g,
+    'catch ($1) { if ($1 && $1.__awaitInput) throw $1;'
+  );
+
+  // Bridge Objects.equals(a, b) safely for String/Object equality in Java
+  js = js.replace(/\bObjects\.equals\s*\(/g, '__javaObjectsEquals(');
+  if (js.includes('__javaObjectsEquals(')) {
+    js = 'const __javaObjectsEquals = (a, b) => a === b;\n' + js;
+  }
 
   // Convert Java native array creation: `new int[10]` -> `new Array(10).fill(0)`
   js = js.replace(/new\s+(?:int|double|float|long|short|byte|boolean|char|String)\[([^\]]+)\]/g, 'new Array($1).fill(0)');
 
-  // Convert Java type casting: `(int) x` -> `Math.floor(x)`
-  js = js.replace(/\((?:int|long|short|byte)\)\s*([a-zA-Z0-9_.()]+)/g, 'Math.floor($1)');
-  js = js.replace(/\((?:double|float)\)\s*([a-zA-Z0-9_.()]+)/g, 'Number($1)');
+  // Convert Java type casting safely across complex expressions like `(float) new Scanner(System.in).nextLine()` or `(int) (a + b)`
+  js = replaceJavaCasts(js);
+
+  // Bridge String.valueOf(...) safely (avoid JS Function.prototype.valueOf returning [Function: String])
+  if (/\bString\.valueOf\s*\(/.test(js)) {
+    js =
+      "const __javaStringValueOf = (v) => (v === null || v === undefined ? 'null' : String(v));\n" +
+      js.replace(/\bString\.valueOf\s*\(/g, '__javaStringValueOf(');
+  }
 
   return js;
 }
 
-export function executeJavaCode(code) {
+function extractBalancedGroup(src, openIdx, openCh, closeCh) {
+  let depth = 0;
+  let inStr = null;
+  for (let i = openIdx; i < src.length; i++) {
+    const ch = src[i];
+    if (inStr) {
+      if (ch === '\\') { i++; continue; }
+      if (ch === inStr) inStr = null;
+      continue;
+    }
+    if (ch === '"' || ch === "'") { inStr = ch; continue; }
+    if (ch === openCh) depth++;
+    else if (ch === closeCh) {
+      depth--;
+      if (depth === 0) return i + 1;
+    }
+  }
+  return -1;
+}
+
+function replaceJavaCasts(src) {
+  const castRe = /\((int|long|short|byte|double|float)\)\s*/g;
+  let out = '';
+  let cursor = 0;
+  let match;
+  while ((match = castRe.exec(src)) !== null) {
+    const start = match.index;
+    let pos = castRe.lastIndex;
+    if (pos >= src.length) break;
+
+    // Optional `new ` prefix
+    const newMatch = /^new\s+/.exec(src.slice(pos));
+    if (newMatch) pos += newMatch[0].length;
+
+    if (src[pos] === '(') {
+      const endParen = extractBalancedGroup(src, pos, '(', ')');
+      if (endParen === -1) continue;
+      pos = endParen;
+    } else {
+      const idMatch = /^[A-Za-z0-9_.]+/.exec(src.slice(pos));
+      if (!idMatch) continue;
+      pos += idMatch[0].length;
+    }
+
+    // Consume chained calls/properties/brackets like `(System.in).nextLine()`
+    while (pos < src.length) {
+      if (src[pos] === '(') {
+        const endCall = extractBalancedGroup(src, pos, '(', ')');
+        if (endCall === -1) break;
+        pos = endCall;
+      } else if (src[pos] === '[') {
+        const endArr = extractBalancedGroup(src, pos, '[', ']');
+        if (endArr === -1) break;
+        pos = endArr;
+      } else if (src[pos] === '.') {
+        const propMatch = /^\.[A-Za-z0-9_]+/.exec(src.slice(pos));
+        if (!propMatch) break;
+        pos += propMatch[0].length;
+      } else {
+        break;
+      }
+    }
+
+    const operand = src.slice(castRe.lastIndex, pos).trim();
+    if (!operand) continue;
+    const fn = match[1] === 'double' || match[1] === 'float' ? 'Number' : 'Math.floor';
+    out += src.slice(cursor, start) + `${fn}(${operand})`;
+    cursor = pos;
+    castRe.lastIndex = pos;
+  }
+  out += src.slice(cursor);
+  return out;
+}
+
+export function executeJavaCode(code, inputs = []) {
   const outputLines = [];
+  const providedInputs = Array.isArray(inputs) ? inputs : [];
+  let inputCursor = 0;
 
   try {
     if (!code || typeof code !== 'string' || !code.trim()) {
@@ -174,14 +268,43 @@ export function executeJavaCode(code) {
       }
     };
 
-    // Standard Mock Scanner Class
+    // Interactive Mock Scanner Class supporting pause/resume prompts across all read methods
+    const readScannerRaw = (hint = 'Input required:') => {
+      if (inputCursor < providedInputs.length) {
+        const val = String(providedInputs[inputCursor++] ?? '');
+        outputLines.push(`> ${val}`);
+        return val;
+      }
+      const err = new Error('__AWAIT_INPUT__');
+      err.__awaitInput = true;
+      err.prompt = outputLines[outputLines.length - 1] || hint;
+      throw err;
+    };
     class Scanner {
       constructor(src) {}
-      nextLine() { return "InputLine"; }
-      nextInt() { return 0; }
-      nextDouble() { return 0.0; }
-      nextBoolean() { return true; }
-      next() { return "Token"; }
+      nextLine() { return readScannerRaw('Enter line of text:'); }
+      nextInt() {
+        const raw = readScannerRaw('Enter integer:');
+        const n = Number.parseInt(raw.trim(), 10);
+        if (Number.isNaN(n)) throw new Error(`InputMismatchException: "${raw}" is not a valid int.`);
+        return n;
+      }
+      nextDouble() {
+        const raw = readScannerRaw('Enter decimal number:');
+        const n = Number.parseFloat(raw.trim());
+        if (Number.isNaN(n)) throw new Error(`InputMismatchException: "${raw}" is not a valid double.`);
+        return n;
+      }
+      nextBoolean() {
+        const raw = readScannerRaw('Enter true or false:').trim().toLowerCase();
+        if (raw === 'true') return true;
+        if (raw === 'false') return false;
+        throw new Error(`InputMismatchException: "${raw}" is not a valid boolean.`);
+      }
+      next() {
+        const raw = readScannerRaw('Enter word/token:').trim();
+        return raw.split(/\s+/)[0] || '';
+      }
     }
 
     // Java Collection Adaptors
@@ -270,14 +393,36 @@ export function executeJavaCode(code) {
       }
     };
 
-    // Helper Arrays utilities
+    // Helper Arrays & Stream utilities
+    const makeStream = (arr) => {
+      const items = Array.isArray(arr) ? arr : [];
+      return {
+        map: (fn) => makeStream(items.map(fn)),
+        filter: (fn) => makeStream(items.filter(fn)),
+        sorted: () => makeStream([...items].sort((a, b) => Number(a) - Number(b))),
+        skip: (n) => makeStream(items.slice(Math.max(0, Number(n) || 0))),
+        count: () => items.length,
+        toArray: () => items,
+        sum: () => items.reduce((acc, v) => acc + (Number(v) || 0), 0),
+        average: () => ({
+          orElse: (fallback = 0) =>
+            items.length ? items.reduce((acc, v) => acc + (Number(v) || 0), 0) / items.length : fallback,
+        }),
+        min: () => ({
+          orElse: (fallback = 0) => (items.length ? Math.min(...items.map(Number)) : fallback),
+        }),
+        max: () => ({
+          orElse: (fallback = 0) => (items.length ? Math.max(...items.map(Number)) : fallback),
+        }),
+        findFirst: () => ({
+          orElse: (fallback = 0) => (items.length ? items[0] : fallback),
+        }),
+        collect: (collectorFn) => (typeof collectorFn === 'function' ? collectorFn(items) : new ArrayList(items)),
+      };
+    };
     const Arrays = {
       asList: (...elements) => new ArrayList(elements),
-      stream: (arr) => ({
-        map: (fn) => ({
-          collect: () => arr.map(fn)
-        })
-      })
+      stream: (arr) => makeStream(arr),
     };
 
     // Helper Collectors
@@ -288,6 +433,7 @@ export function executeJavaCode(code) {
 
     // Helper IntStream
     const IntStream = {
+      of: (...args) => makeStream(args.length === 1 && Array.isArray(args[0]) ? args[0] : args),
       rangeClosed: (start, end) => ({
         filter: (fn) => ({
           boxed: () => ({
@@ -299,6 +445,17 @@ export function executeJavaCode(code) {
               return new ArrayList(res);
             }
           })
+        })
+      }),
+      iterate: (seed, hasNext, next) => ({
+        boxed: () => ({
+          collect: () => {
+            const res = [];
+            for (let x = seed, guard = 0; hasNext(x) && guard < 100000; x = next(x), guard++) {
+              res.push(x);
+            }
+            return new ArrayList(res);
+          }
         })
       })
     };
@@ -332,8 +489,16 @@ export function executeJavaCode(code) {
       status: 'success'
     };
   } catch (err) {
+    if (err && err.__awaitInput) {
+      return {
+        status: 'await_input',
+        prompt: err.prompt || 'Input required:',
+        output: outputLines.map(l => escapeHtml(l)).join('<br>'),
+      };
+    }
     return {
       output: `Java Execution Exception: ${err.message}`,
+      error: `Java Execution Exception: ${err.message}`,
       status: 'error'
     };
   }
@@ -366,8 +531,10 @@ export async function executeJavaCodeAsync(code, options = {}) {
     return { status: 'stopped', output: 'Execution stopped.', error: '' };
   }
 
+  const providedInputs = Array.isArray(options?.inputs) ? options.inputs : [];
+
   if (typeof Worker === 'undefined' || typeof Blob === 'undefined' || typeof URL?.createObjectURL !== 'function') {
-    return executeJavaCode(code);
+    return executeJavaCode(code, providedInputs);
   }
 
   let jsCode;
@@ -383,6 +550,8 @@ export async function executeJavaCodeAsync(code, options = {}) {
       const MAX_LOGS = ${MAX_OUTPUT_LINES};
       self.onmessage = (event) => {
         const jsBody = event.data && typeof event.data.jsCode === "string" ? event.data.jsCode : "";
+        const workerInputs = Array.isArray(event.data?.inputs) ? event.data.inputs : [];
+        let inputCursor = 0;
         const outputLines = [];
         let truncated = false;
         const pushOut = (line) => {
@@ -405,12 +574,38 @@ export async function executeJavaCodeAsync(code, options = {}) {
           },
           err: { println: (...args) => pushOut("[ERROR] " + args.join(" ")) }
         };
+        const readScannerRaw = (hint = "Input required:") => {
+          if (inputCursor < workerInputs.length) {
+            const val = String(workerInputs[inputCursor++] ?? "");
+            pushOut("> " + val);
+            return val;
+          }
+          const err = new Error("__AWAIT_INPUT__");
+          err.__awaitInput = true;
+          err.prompt = outputLines[outputLines.length - 1] || hint;
+          throw err;
+        };
         class Scanner {
-          nextLine() { return "InputLine"; }
-          nextInt() { return 0; }
-          nextDouble() { return 0.0; }
-          nextBoolean() { return true; }
-          next() { return "Token"; }
+          nextLine() { return readScannerRaw("Enter line of text:"); }
+          nextInt() {
+            const raw = readScannerRaw("Enter integer:");
+            const n = Number.parseInt(raw.trim(), 10);
+            if (Number.isNaN(n)) throw new Error("InputMismatchException: \\"" + raw + "\\" is not a valid int.");
+            return n;
+          }
+          nextDouble() {
+            const raw = readScannerRaw("Enter decimal number:");
+            const n = Number.parseFloat(raw.trim());
+            if (Number.isNaN(n)) throw new Error("InputMismatchException: \\"" + raw + "\\" is not a valid double.");
+            return n;
+          }
+          nextBoolean() {
+            const raw = readScannerRaw("Enter true or false:").trim().toLowerCase();
+            if (raw === "true") return true;
+            if (raw === "false") return false;
+            throw new Error("InputMismatchException: \\"" + raw + "\\" is not a valid boolean.");
+          }
+          next() { return readScannerRaw("Enter word/token:").trim().split(/\\s+/)[0] || ""; }
         }
         class ArrayList extends Array {
           constructor(initialArray) { super(); if (Array.isArray(initialArray)) this.push(...initialArray); }
@@ -461,15 +656,42 @@ export async function executeJavaCodeAsync(code, options = {}) {
             return m;
           }
         };
+        const makeStream = (arr) => {
+          const items = Array.isArray(arr) ? arr : [];
+          return {
+            map: (fn) => makeStream(items.map(fn)),
+            filter: (fn) => makeStream(items.filter(fn)),
+            sorted: () => makeStream([...items].sort((a, b) => Number(a) - Number(b))),
+            skip: (n) => makeStream(items.slice(Math.max(0, Number(n) || 0))),
+            count: () => items.length,
+            toArray: () => items,
+            sum: () => items.reduce((acc, v) => acc + (Number(v) || 0), 0),
+            average: () => ({
+              orElse: (fallback = 0) =>
+                items.length ? items.reduce((acc, v) => acc + (Number(v) || 0), 0) / items.length : fallback,
+            }),
+            min: () => ({
+              orElse: (fallback = 0) => (items.length ? Math.min(...items.map(Number)) : fallback),
+            }),
+            max: () => ({
+              orElse: (fallback = 0) => (items.length ? Math.max(...items.map(Number)) : fallback),
+            }),
+            findFirst: () => ({
+              orElse: (fallback = 0) => (items.length ? items[0] : fallback),
+            }),
+            collect: (collectorFn) => (typeof collectorFn === 'function' ? collectorFn(items) : new ArrayList(items)),
+          };
+        };
         const Arrays = {
           asList: (...elements) => new ArrayList(elements),
-          stream: (arr) => ({ map: (fn) => ({ collect: () => arr.map(fn) }) })
+          stream: (arr) => makeStream(arr)
         };
         const Collectors = {
           joining: (delim = "") => (arr) => arr.join(delim),
           toList: () => (arr) => new ArrayList(arr)
         };
         const IntStream = {
+          of: (...args) => makeStream(args.length === 1 && Array.isArray(args[0]) ? args[0] : args),
           rangeClosed: (start, end) => ({
             filter: (fn) => ({
               boxed: () => ({
@@ -479,6 +701,17 @@ export async function executeJavaCodeAsync(code, options = {}) {
                   return new ArrayList(res);
                 }
               })
+            })
+          }),
+          iterate: (seed, hasNext, next) => ({
+            boxed: () => ({
+              collect: () => {
+                const res = [];
+                for (let x = seed, guard = 0; hasNext(x) && guard < 100000; x = next(x), guard++) {
+                  res.push(x);
+                }
+                return new ArrayList(res);
+              }
             })
           })
         };
@@ -492,6 +725,10 @@ export async function executeJavaCodeAsync(code, options = {}) {
           if (truncated) outputLines.push("[Output paused after " + MAX_LOGS + " lines to keep your browser responsive.]");
           self.postMessage({ status: "success", outputLines });
         } catch (err) {
+          if (err && err.__awaitInput) {
+            self.postMessage({ status: "await_input", prompt: err.prompt || "Input required:", outputLines });
+            return;
+          }
           self.postMessage({ status: "error", message: err && err.message ? String(err.message) : String(err) });
         }
       };
@@ -538,7 +775,13 @@ export async function executeJavaCodeAsync(code, options = {}) {
         clearTimeout(timer);
         cleanup();
         const data = e.data || {};
-        if (data.status === 'success') {
+        if (data.status === 'await_input') {
+          resolve({
+            status: 'await_input',
+            prompt: data.prompt || 'Input required:',
+            output: (data.outputLines || []).map((l) => escapeHtml(l)).join('<br>'),
+          });
+        } else if (data.status === 'success') {
           const lines = data.outputLines?.length
             ? data.outputLines
             : ['Program executed successfully with no output.'];
@@ -550,6 +793,7 @@ export async function executeJavaCodeAsync(code, options = {}) {
           resolve({
             status: 'error',
             output: `Java Execution Exception: ${data.message || 'Unknown error'}`,
+            error: `Java Execution Exception: ${data.message || 'Unknown error'}`,
           });
         }
       };
@@ -561,9 +805,10 @@ export async function executeJavaCodeAsync(code, options = {}) {
         resolve({
           status: 'error',
           output: `Java Execution Exception: ${err?.message || 'Worker execution failed'}`,
+          error: `Java Execution Exception: ${err?.message || 'Worker execution failed'}`,
         });
       };
-      worker.postMessage({ jsCode });
+      worker.postMessage({ jsCode, inputs: providedInputs });
     } catch (err) {
       if (settled) return;
       settled = true;

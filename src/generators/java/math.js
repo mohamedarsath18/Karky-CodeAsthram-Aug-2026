@@ -24,18 +24,31 @@ javaGenerator.forBlock['essentials_num_literal'] = function (block, generator) {
 javaGenerator.forBlock['essentials_num_arithmetic'] = function (block, generator) {
     const OPERATORS = {
         'ADD': [' + ', Order.ADDITION],
+        '+': [' + ', Order.ADDITION],
         'MINUS': [' - ', Order.SUBTRACTION],
+        '-': [' - ', Order.SUBTRACTION],
         'MULTIPLY': [' * ', Order.MULTIPLICATION],
+        '*': [' * ', Order.MULTIPLICATION],
         'DIVIDE': [' / ', Order.DIVISION],
-        'MODULO': [' % ', Order.MODULUS]
+        '/': [' / ', Order.DIVISION],
+        'MODULO': [' % ', Order.MODULUS],
+        '%': [' % ', Order.MODULUS]
     };
-    const tuple = OPERATORS[block.getFieldValue('OP')];
-    const operator = tuple[0];
-    const order = tuple[1];
-    const argument0 = generator.valueToCode(block, 'A', order) || '0';
-    const argument1 = generator.valueToCode(block, 'B', order) || '0';
-    const code = argument0 + operator + argument1;
-    return [code, order];
+    const opKey = block.getFieldValue('OP') || 'ADD';
+    const argument0 = generator.valueToCode(block, 'A', opKey === 'POWER' || opKey === 'FLOOR_DIVIDE' ? Order.NONE : (OPERATORS[opKey]?.[1] ?? Order.NONE)) || '0';
+    const argument1 = generator.valueToCode(block, 'B', opKey === 'POWER' || opKey === 'FLOOR_DIVIDE' ? Order.NONE : (OPERATORS[opKey]?.[1] ?? Order.NONE)) || '0';
+    if (opKey === 'POWER' || opKey === '^' || opKey === '**') {
+        return [`Math.pow(${argument0}, ${argument1})`, Order.FUNCTION_CALL];
+    }
+    if (opKey === 'FLOOR_DIVIDE' || opKey === '//') {
+        return [`Math.floor((double) (${argument0}) / (${argument1}))`, Order.FUNCTION_CALL];
+    }
+    if (opKey === 'DIVIDE' || opKey === '/') {
+        return [`((double) (${argument0}) / (${argument1}))`, Order.DIVISION];
+    }
+    const tuple = OPERATORS[opKey] || [' + ', Order.ADDITION];
+    const code = argument0 + tuple[0] + argument1;
+    return [code, tuple[1]];
 };
 
 // Negation
@@ -176,7 +189,7 @@ javaGenerator.forBlock['math_ops_multi'] = function (block, generator) {
 
 // Statistics (sum, mean, median) - using Arrays
 javaGenerator.forBlock['control_math_stats'] = function (block, generator) {
-    const mode = block.getFieldValue('MODE');
+    const mode = block.getFieldValue('OP') || block.getFieldValue('MODE') || 'SUM';
     const list = generator.valueToCode(block, 'LIST', Order.NONE) || 'new int[]{}';
 
     generator.addImport('java.util.Arrays');
@@ -187,6 +200,7 @@ javaGenerator.forBlock['control_math_stats'] = function (block, generator) {
         case 'SUM':
             code = `Arrays.stream(${list}).sum()`;
             break;
+        case 'MEAN':
         case 'AVERAGE':
             code = `Arrays.stream(${list}).average().orElse(0.0)`;
             break;
@@ -197,11 +211,10 @@ javaGenerator.forBlock['control_math_stats'] = function (block, generator) {
             code = `Arrays.stream(${list}).max().orElse(0)`;
             break;
         case 'MEDIAN':
-            // Median requires sorting
             code = `IntStream.of(Arrays.stream(${list}).sorted().toArray()).skip(Arrays.stream(${list}).count() / 2).findFirst().orElse(0)`;
             break;
         default:
-            code = `Arrays.stream(${list}).average().orElse(0.0)`;
+            code = `Arrays.stream(${list}).sum()`;
     }
     return [code, Order.FUNCTION_CALL];
 };

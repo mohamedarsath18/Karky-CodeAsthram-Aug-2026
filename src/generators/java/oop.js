@@ -220,8 +220,10 @@ javaGenerator.forBlock['essentials_input_raw'] = function (block, generator) {
 
 // Error handling - Try/Catch
 javaGenerator.forBlock['control_try_except'] = function (block, generator) {
-    const tryBranch = generator.statementToCode(block, 'TRY');
-    const catchBranch = generator.statementToCode(block, 'EXCEPT');
+    const tryBranch = (block.getInput('TRY') ? generator.statementToCode(block, 'TRY') : '') ||
+      (block.getInput('DO') ? generator.statementToCode(block, 'DO') : '');
+    const catchBranch = (block.getInput('EXCEPT') ? generator.statementToCode(block, 'EXCEPT') : '') ||
+      (block.getInput('CATCH') ? generator.statementToCode(block, 'CATCH') : '');
     const exceptionType = block.getFieldValue('EXCEPTION') || 'Exception';
     const exceptionVar = generator.nameDB_.getDistinctName('e', 'VARIABLE');
 
@@ -230,9 +232,11 @@ javaGenerator.forBlock['control_try_except'] = function (block, generator) {
 };
 
 javaGenerator.forBlock['control_try_except_finally'] = function (block, generator) {
-    const tryBranch = generator.statementToCode(block, 'TRY');
-    const catchBranch = generator.statementToCode(block, 'EXCEPT');
-    const finallyBranch = generator.statementToCode(block, 'FINALLY');
+    const tryBranch = (block.getInput('TRY') ? generator.statementToCode(block, 'TRY') : '') ||
+      (block.getInput('DO') ? generator.statementToCode(block, 'DO') : '');
+    const catchBranch = (block.getInput('EXCEPT') ? generator.statementToCode(block, 'EXCEPT') : '') ||
+      (block.getInput('CATCH') ? generator.statementToCode(block, 'CATCH') : '');
+    const finallyBranch = block.getInput('FINALLY') ? generator.statementToCode(block, 'FINALLY') : '';
     const exceptionType = block.getFieldValue('EXCEPTION') || 'Exception';
     const exceptionVar = generator.nameDB_.getDistinctName('e', 'VARIABLE');
 

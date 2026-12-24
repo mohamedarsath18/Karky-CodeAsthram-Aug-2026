@@ -56,7 +56,7 @@ export default function ChallengeBanner({
           {hasStarterCode && (
             <span
               className="challenge-starter-pill"
-              title="Broken starter blocks are preloaded for this Bug Detective mission — spot and fix the bug!"
+              title="Broken starter blocks are preloaded for this Bug Detective mission: spot and fix the bug."
             >
               Starter Buggy Code
             </span>

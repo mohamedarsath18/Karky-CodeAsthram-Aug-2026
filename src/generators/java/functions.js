@@ -34,41 +34,24 @@ javaGenerator.forBlock['java_method_def'] = function (block, generator) {
 // Function definition (generic)
 javaGenerator.forBlock['essentials_function_def'] = function (block, generator) {
     const funcName = generator.nameDB_.getName(block.getFieldValue('NAME') || 'myFunc', 'PROCEDURE');
-    const args = [];
+    const rawVars = block.arguments_ || [];
+    const argNames = rawVars.map((v) => generator.nameDB_.getName(v, 'VARIABLE'));
+    const paramTypes = generator.javaTypeInfo_?.procParamTypes?.get(funcName) || [];
+    const args = argNames.map((n, i) => `${paramTypes[i] || 'Object'} ${n}`);
 
-    for (let i = 0; i < (block.arguments_ || []).length; i++) {
-        args.push('Object ' + generator.nameDB_.getName(block.arguments_[i], 'VARIABLE'));
+    generator.pushJavaScope?.(argNames);
+    let branch = '';
+    try {
+        branch = getStatement(generator, block, 'STACK', 'DO', 'BODY', 'DO0');
+    } finally {
+        generator.popJavaScope?.();
     }
-
-    const branch = getStatement(generator, block, 'STACK', 'DO', 'BODY', 'DO0');
     const returnType = block.hasReturn_ ? 'Object' : 'void';
 
     return `public static ${returnType} ${funcName}(${args.join(', ')}) {\n${branch}}\n`;
 };
 
-// Procedure call (no return)
-javaGenerator.forBlock['procedures_callnoreturn'] = function (block, generator) {
-    const funcName = generator.nameDB_.getName(block.getFieldValue('NAME') || 'myFunc', 'PROCEDURE');
-    const args = [];
-
-    for (let i = 0; i < (block.arguments_ || []).length; i++) {
-        args.push(generator.valueToCode(block, 'ARG' + i, Order.NONE) || 'null');
-    }
-
-    return `${funcName}(${args.join(', ')});\n`;
-};
-
-// Procedure call (with return)
-javaGenerator.forBlock['procedures_callreturn'] = function (block, generator) {
-    const funcName = generator.nameDB_.getName(block.getFieldValue('NAME') || 'myFunc', 'PROCEDURE');
-    const args = [];
-
-    for (let i = 0; i < (block.arguments_ || []).length; i++) {
-        args.push(generator.valueToCode(block, 'ARG' + i, Order.NONE) || 'null');
-    }
-
-    return [`${funcName}(${args.join(', ')})`, Order.FUNCTION_CALL];
-};
+// Procedure call blocks are canonically registered in blockly_natives.js
 
 // Lambda expression (Java 8+)
 javaGenerator.forBlock['control_lambda_expr'] = function (block, generator) {

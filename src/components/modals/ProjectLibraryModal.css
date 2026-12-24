@@ -17,8 +17,7 @@
 }
 
 .project-library-dialog::backdrop {
-  background: rgba(12, 16, 28, 0.45);
-  backdrop-filter: blur(4px);
+  background: rgba(12, 16, 28, 0.56);
 }
 
 .project-library-header {

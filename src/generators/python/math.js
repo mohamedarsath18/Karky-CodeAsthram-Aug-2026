@@ -1,7 +1,7 @@
 import { pythonGenerator as Python } from 'blockly/python';
 
 Python.forBlock['control_math_stats'] = function (block) {
-    const op = block.getFieldValue('OP');
+    const op = block.getFieldValue('OP') || block.getFieldValue('MODE') || 'SUM';
     const list = Python.valueToCode(block, 'LIST', Python.ORDER_NONE) || '[]';
 
     switch (op) {
@@ -13,15 +13,18 @@ Python.forBlock['control_math_stats'] = function (block) {
             return [`sum(${list})`, Python.ORDER_FUNCTION_CALL];
         case 'MEAN':
         case 'MEDIAN':
-        case 'STDDEV':
+        case 'STDDEV': {
             Python.addImport('import statistics');
-            let func = '';
+            let func = 'mean';
             switch (op) {
                 case 'MEAN': func = 'mean'; break;
                 case 'MEDIAN': func = 'median'; break;
                 case 'STDDEV': func = 'stdev'; break;
             }
             return [`statistics.${func}(${list})`, Python.ORDER_FUNCTION_CALL];
+        }
+        default:
+            return [`sum(${list})`, Python.ORDER_FUNCTION_CALL];
     }
 };
 

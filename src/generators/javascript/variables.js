@@ -16,6 +16,7 @@ javascriptGenerator.forBlock['js_var_let'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
   const varName = block.getFieldValue('VAR') || 'x';
   const val = getValue(gen, block, gen.ORDER_ASSIGNMENT, 'VALUE', 'VAL') || '0';
+  gen.declaredJsVars_?.add?.(varName);
   return `let ${varName} = ${val};\n`;
 };
 
@@ -23,6 +24,7 @@ javascriptGenerator.forBlock['js_var_const'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
   const varName = block.getFieldValue('VAR') || 'PI';
   const val = getValue(gen, block, gen.ORDER_ASSIGNMENT, 'VALUE', 'VAL') || '0';
+  gen.declaredJsVars_?.add?.(varName);
   return `const ${varName} = ${val};\n`;
 };
 
@@ -57,7 +59,10 @@ javascriptGenerator.forBlock['variables_set'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
   const varName = gen.nameDB_ ? gen.nameDB_.getName(block.getFieldValue('VAR'), 'VARIABLE') : (block.getFieldValue('VAR') || 'x');
   const argument0 = getValue(gen, block, gen.ORDER_ASSIGNMENT, 'VALUE', 'VAL') || '0';
-  return `${varName} = ${argument0};\n`;
+  if (typeof gen.emitJsVarSet === 'function') {
+    return gen.emitJsVarSet(varName, argument0);
+  }
+  return `let ${varName} = ${argument0};\n`;
 };
 
 javascriptGenerator.forBlock['variables_cast'] = function(block, generator) {
@@ -77,17 +82,31 @@ javascriptGenerator.forBlock['variables_get_with_default'] = function(block, gen
   return [`(${varName} ?? ${defaultVal})`, gen.ORDER_LOGICAL_OR || gen.ORDER_ATOMIC];
 };
 
+function resolveJsVarName(gen, block) {
+  const raw = block.getFieldValue('VAR') || block.getFieldValue('NAME') || 'x';
+  if (gen?.getVariableName && block.getFieldValue('VAR')) {
+    return gen.getVariableName(raw);
+  }
+  if (gen?.nameDB_ && block.getFieldValue('VAR')) {
+    return gen.nameDB_.getName(raw, 'VARIABLE');
+  }
+  return block.workspace?.getVariableById?.(raw)?.name || raw;
+}
+
 javascriptGenerator.forBlock['essentials_var_get'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
-  const varName = block.getFieldValue('VAR') || block.getFieldValue('NAME') || 'x';
+  const varName = resolveJsVarName(gen, block);
   return [varName, gen.ORDER_ATOMIC];
 };
 
 javascriptGenerator.forBlock['essentials_var_set'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
-  const varName = block.getFieldValue('VAR') || block.getFieldValue('NAME') || 'x';
+  const varName = resolveJsVarName(gen, block);
   const val = getValue(gen, block, gen.ORDER_ASSIGNMENT, 'VALUE', 'VAL') || '0';
-  return `${varName} = ${val};\n`;
+  if (typeof gen.emitJsVarSet === 'function') {
+    return gen.emitJsVarSet(varName, val);
+  }
+  return `let ${varName} = ${val};\n`;
 };
 
 javascriptGenerator.forBlock['essentials_var_undefined'] = function(block, generator) {

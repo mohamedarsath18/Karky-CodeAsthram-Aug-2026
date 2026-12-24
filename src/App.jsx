@@ -18,11 +18,16 @@ import ShortcutsModal from './components/modals/ShortcutsModal';
 import {
   clearAutosavedWorkspace,
   decodeProjectShareHash,
-  loadAutosavedWorkspace,
+  loadSharedWorkspaceProject,
   pushRecoverySnapshot,
   resetStudentSession,
   saveAutosavedWorkspace,
+  saveSharedWorkspaceProject,
 } from './utils/workspaceStorage';
+import {
+  generateAllLanguages,
+  syncWorkspaceCompatibilityWarnings,
+} from './utils/polyglotRegistry';
 import { findMatchingBlockForCodeLine, findCodeLineForBlock } from './utils/blockCodeMapper';
 import {
   arrangeWorkspaceBlocks,
@@ -49,7 +54,7 @@ import './components/Toolbar.css';
 import './CodePanel.css';
 import './plugins/block-plus-minus';
 import './generators/python.js';
-import { ensureLanguageModules, ensureProModules } from './modules/lazyModuleLoader';
+import { ensureAllLanguageGenerators, ensureLanguageModules, ensureProModules } from './modules/lazyModuleLoader';
 
 import './styles/tutorials.css';
 import './styles/templates.css';
@@ -125,10 +130,17 @@ export default function App() {
   const initialSharedProjectRef = useRef(
     typeof window !== 'undefined' ? decodeProjectShareHash(window.location.hash) : null
   );
-  const initialAutosaveRef = useRef(loadAutosavedWorkspace());
+  const initialAutosaveRef = useRef(loadSharedWorkspaceProject());
   const [code, setCode] = useState('');
+  const [allCodes, setAllCodes] = useState({ python: '', javascript: '', java: '' });
+  const [compatibility, setCompatibility] = useState(() => ({
+    python: { compatible: true, unsupportedBlocks: [], summary: '' },
+    javascript: { compatible: true, unsupportedBlocks: [], summary: '' },
+    java: { compatible: true, unsupportedBlocks: [], summary: '' },
+  }));
   // Start with code panel collapsed; only open when toggled
   const [isCollapsed, setIsCollapsed] = useState(true);
+  const [compareMode, setCompareMode] = useState(false);
   const [mainWorkspace, setMainWorkspace] = useState(null);
   const [blockCount, setBlockCount] = useState(0);
   const [canvasMeta, setCanvasMeta] = useState({ scale: 0.85, canUndo: false, canRedo: false });
@@ -192,18 +204,56 @@ export default function App() {
   const [startupModulesReady, setStartupModulesReady] = useState(
     () => currentLanguage === 'python' && !proMode
   );
+  const [polyglotReady, setPolyglotReady] = useState(false);
+
+  const refreshPolyglotState = useCallback((ws, targetLang = window._currentLanguage || 'python') => {
+    if (!ws) return '';
+    syncWorkspaceCompatibilityWarnings(ws, targetLang);
+    const { codes, compatibility: nextCompat } = generateAllLanguages(ws);
+    const activeCode = codes[targetLang] || '';
+    setAllCodes(codes);
+    setCompatibility(nextCompat);
+    setCode(activeCode);
+    return activeCode;
+  }, []);
+
+  const handleAllCodesChange = useCallback(({ codes, compatibility: nextCompat }) => {
+    if (codes) setAllCodes(codes);
+    if (nextCompat) setCompatibility(nextCompat);
+  }, []);
+
   useEffect(() => {
     if (startupModulesReady) return undefined;
     let active = true;
-    ensureLanguageModules(currentLanguage, { proMode })
+    ensureAllLanguageGenerators({ proMode })
       .catch((err) => console.warn('Startup module preload warning:', err))
       .finally(() => {
-        if (active) setStartupModulesReady(true);
+        if (active) {
+          setStartupModulesReady(true);
+          setPolyglotReady(true);
+        }
       });
     return () => {
       active = false;
     };
-  }, [startupModulesReady, currentLanguage, proMode]);
+  }, [startupModulesReady, proMode]);
+
+  useEffect(() => {
+    if (!startupModulesReady) return undefined;
+    let active = true;
+    ensureAllLanguageGenerators({ proMode })
+      .then(() => {
+        if (!active) return;
+        setPolyglotReady(true);
+        if (mainWorkspace) {
+          refreshPolyglotState(mainWorkspace, window._currentLanguage || 'python');
+        }
+      })
+      .catch((err) => console.warn('Polyglot generator background warmup warning:', err));
+    return () => {
+      active = false;
+    };
+  }, [startupModulesReady, proMode, mainWorkspace, refreshPolyglotState]);
   const [transitionState, setTransitionState] = useState({
     isVisible: false,
     targetLanguage: 'python',
@@ -230,7 +280,7 @@ export default function App() {
       try {
         if (mainWorkspace) {
           const xmlText = globalThis.Blockly.Xml.domToText(globalThis.Blockly.Xml.workspaceToDom(mainWorkspace));
-          saveAutosavedWorkspace(currentLanguage, xmlText);
+          saveSharedWorkspaceProject(currentLanguage, xmlText);
         }
       } catch {
         // Ignore snapshot error on stale chunk
@@ -259,13 +309,14 @@ export default function App() {
     }, 3000);
   }, []);
 
-  // Memoized toolbox configuration: focused puzzle toolbox in Play mode, Core Visual vs Pro Libraries in sandbox
+  // Memoized toolbox configuration: Core mode shares ONE unified cross-compiled Core toolbox across Python/JS/Java
+  const toolboxLangKey = proMode ? currentLanguage : 'unified';
   const toolboxConfig = useMemo(
     () =>
       activeChallenge
         ? buildChallengeToolboxConfig(activeChallenge.allowedBlocks)
-        : getToolboxConfig(currentLanguage, { proMode }),
-    [activeChallenge, currentLanguage, proMode]
+        : getToolboxConfig(toolboxLangKey === 'unified' ? 'python' : toolboxLangKey, { proMode }),
+    [activeChallenge, toolboxLangKey, proMode]
   );
 
   const runtimeCapability = useMemo(
@@ -318,7 +369,7 @@ export default function App() {
       const targetLang = saved?.language || currentLanguage;
       if (targetLang !== 'python' || proMode || (saved?.xml && saved.xml.includes('<block'))) {
         try {
-          await ensureLanguageModules(targetLang, { proMode: proMode || Boolean(saved?.xml) });
+          await ensureAllLanguageGenerators({ proMode: proMode || Boolean(saved?.xml) });
         } catch (err) {
           console.warn('Lazy language initialization warning:', err);
         }
@@ -331,7 +382,7 @@ export default function App() {
           padWorkspaceViewport(mainWorkspace);
           const restoredBlocks = mainWorkspace.getAllBlocks(false).length;
           setBlockCount(restoredBlocks);
-          setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+          refreshPolyglotState(mainWorkspace, targetLang);
           if (shared) {
             showToast(`Loaded shared project "${shared.name}"`, 'success');
           }
@@ -340,13 +391,13 @@ export default function App() {
           clearAutosavedWorkspace();
         }
       } else {
-        setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+        refreshPolyglotState(mainWorkspace, targetLang);
       }
     })();
     return () => {
       active = false;
     };
-  }, [mainWorkspace, currentLanguage, proMode, padWorkspaceViewport, showToast]);
+  }, [mainWorkspace, currentLanguage, proMode, padWorkspaceViewport, showToast, refreshPolyglotState]);
 
   const getCurrentWorkspaceXmlText = useCallback(() => {
     if (!mainWorkspace) return '';
@@ -366,18 +417,13 @@ export default function App() {
       const performLoad = async () => {
         const targetLang = proj.language || currentLanguage;
         try {
-          await ensureLanguageModules(targetLang, { proMode: true });
+          await ensureAllLanguageGenerators({ proMode: true });
         } catch (err) {
           console.warn('Module preload warning:', err);
         }
         if (targetLang !== currentLanguage) {
           setCurrentLanguage(targetLang);
           window._currentLanguage = targetLang;
-          try {
-            mainWorkspace.updateToolbox(getToolboxConfig(targetLang, { proMode }));
-          } catch (err) {
-            console.error('Toolbox switch failed:', err);
-          }
         }
         try {
           const curXml = getCurrentWorkspaceXmlText();
@@ -387,7 +433,8 @@ export default function App() {
           purgeUnusedWorkspaceVariables(mainWorkspace);
           mainWorkspace.clearUndo?.();
           padWorkspaceViewport(mainWorkspace);
-          setCode(generateCodeForWorkspace(mainWorkspace, targetLang));
+          refreshPolyglotState(mainWorkspace, targetLang);
+          saveSharedWorkspaceProject(targetLang, proj.xml);
           showToast(`Opened "${proj.name}"`, 'success');
         } catch (err) {
           console.error('Failed to open saved project:', err);
@@ -421,28 +468,25 @@ export default function App() {
       setSaveStatus('saving');
       if (autosaveTimerRef.current) clearTimeout(autosaveTimerRef.current);
       autosaveTimerRef.current = setTimeout(() => {
-        if (count > 0 && xmlText) {
-          saveAutosavedWorkspace(currentLanguage, xmlText);
-        } else {
-          clearAutosavedWorkspace(currentLanguage);
-        }
+        saveSharedWorkspaceProject(currentLanguage, count > 0 && xmlText ? xmlText : '');
+        if (count === 0) clearAutosavedWorkspace();
         setSaveStatus('saved');
       }, 450);
     },
     [currentLanguage]
   );
 
-  // Update workspace code and language state when language changes
+  // Update active workspace code and compatibility markers when language changes
   useEffect(() => {
     if (mainWorkspace) {
       try {
         window._currentLanguage = currentLanguage;
-        setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+        refreshPolyglotState(mainWorkspace, currentLanguage);
       } catch (err) {
         console.error("Error generating code for language:", currentLanguage, err);
       }
     }
-  }, [currentLanguage, mainWorkspace]);
+  }, [currentLanguage, mainWorkspace, refreshPolyglotState]);
 
   const saveWorkspaceXML = useCallback(() => {
     if (!mainWorkspace) return;
@@ -507,17 +551,21 @@ export default function App() {
           return;
         }
         if (!mainWorkspace) return;
-        globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(dom.documentElement, mainWorkspace);
-        setTimeout(() => {
-          try {
-            setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
-            padWorkspaceViewport(mainWorkspace);
-            showToast('Workspace loaded successfully!', 'success');
-          } catch (e) {
-            console.error('Code generation error after load:', e);
-            showToast('Loaded workspace, but code generation encountered an error.', 'error');
-          }
-        }, 100);
+        ensureAllLanguageGenerators({ proMode: true })
+          .catch(() => {})
+          .finally(() => {
+            globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(dom.documentElement, mainWorkspace);
+            setTimeout(() => {
+              try {
+                refreshPolyglotState(mainWorkspace, currentLanguage);
+                padWorkspaceViewport(mainWorkspace);
+                showToast('Workspace loaded successfully!', 'success');
+              } catch (e) {
+                console.error('Code generation error after load:', e);
+                showToast('Loaded workspace, but code generation encountered an error.', 'error');
+              }
+            }, 80);
+          });
       } catch (error) {
         console.error('Invalid XML:', error);
         showToast('Failed to parse workspace XML.', 'error');
@@ -546,16 +594,16 @@ export default function App() {
     mainWorkspace.clear();
     mainWorkspace.clearUndo?.();
     purgeUnusedWorkspaceVariables(mainWorkspace);
-    clearAutosavedWorkspace(currentLanguage);
+    clearAutosavedWorkspace();
     setBlockCount(0);
     setOnboardingDismissed(false);
     try {
-      setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+      refreshPolyglotState(mainWorkspace, currentLanguage);
       showToast('Started a fresh workspace.', 'info');
     } catch (e) {
       console.error('Code generation error after clearing:', e);
     }
-  }, [currentLanguage, getCurrentWorkspaceXmlText, mainWorkspace, showToast]);
+  }, [currentLanguage, getCurrentWorkspaceXmlText, mainWorkspace, refreshPolyglotState, showToast]);
 
   const handleResetStudentSession = useCallback(() => {
     setPendingConfirm({
@@ -570,7 +618,7 @@ export default function App() {
           mainWorkspace.clear();
           mainWorkspace.clearUndo?.();
           purgeUnusedWorkspaceVariables(mainWorkspace);
-          setCode(generateCodeForWorkspace(mainWorkspace, currentLanguage));
+          refreshPolyglotState(mainWorkspace, currentLanguage);
         }
         setBlockCount(0);
         setActiveChallenge(null);
@@ -867,17 +915,19 @@ export default function App() {
           targetLanguage,
           `Configuring ${formatLanguageDisplay(targetLanguage)} for "${tutorial.title}"`,
           async () => {
-            if (mainWorkspace && prevXml) saveAutosavedWorkspace(currentLanguage, prevXml);
-            await ensureLanguageModules(targetLanguage, { proMode });
+            if (mainWorkspace && prevXml) saveSharedWorkspaceProject(currentLanguage, prevXml);
+            await ensureAllLanguageGenerators({ proMode });
             setCurrentLanguage(targetLanguage);
             window._currentLanguage = targetLanguage;
             if (mainWorkspace) {
               try {
-                const newToolboxConfig = getToolboxConfig(targetLanguage, { proMode });
-                mainWorkspace.updateToolbox(newToolboxConfig);
+                if (proMode) {
+                  mainWorkspace.updateToolbox(getToolboxConfig(targetLanguage, { proMode }));
+                }
                 mainWorkspace.clearUndo?.();
+                refreshPolyglotState(mainWorkspace, targetLanguage);
               } catch (err) {
-                console.error("Error updating toolbox for tutorial language:", err);
+                console.error("Error updating workspace for tutorial language:", err);
               }
             }
             setActiveTutorial(tutorial);
@@ -917,21 +967,14 @@ export default function App() {
     const performLoad = async () => {
       const prevXml = getCurrentWorkspaceXmlText();
       if (prevXml) pushRecoverySnapshot(currentLanguage, `Before "${template.title}"`, prevXml);
-      if (isLanguageSwitch && prevXml) saveAutosavedWorkspace(currentLanguage, prevXml);
       try {
-        await ensureLanguageModules(targetLanguage, { proMode: true });
+        await ensureAllLanguageGenerators({ proMode: true });
       } catch (err) {
         console.warn('Template module preload warning:', err);
       }
       if (isLanguageSwitch) {
         setCurrentLanguage(targetLanguage);
         window._currentLanguage = targetLanguage;
-        try {
-          const newToolboxConfig = getToolboxConfig(targetLanguage, { proMode });
-          mainWorkspace.updateToolbox(newToolboxConfig);
-        } catch (err) {
-          console.error("Error updating toolbox on template load:", err);
-        }
       }
 
       const handleFinishedLoading = (event) => {
@@ -939,7 +982,8 @@ export default function App() {
         try {
           purgeUnusedWorkspaceVariables(mainWorkspace);
           mainWorkspace.clearUndo?.();
-          setCode(generateCodeForWorkspace(mainWorkspace, targetLanguage));
+          refreshPolyglotState(mainWorkspace, targetLanguage);
+          saveSharedWorkspaceProject(targetLanguage, template.workspaceXml);
         } catch (e) {
           console.error('Code generation error after load:', e);
           showToast("Code generation failed after loading template.", 'error');
@@ -955,22 +999,11 @@ export default function App() {
         globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xml, mainWorkspace);
         padWorkspaceViewport(mainWorkspace);
         setShowTemplatesModal(false);
+        showToast(`Loaded "${template.title}" (live across Python, JavaScript & Java)`, 'success');
       } catch (e) {
         console.error("Error loading template XML:", e);
         showToast("Failed to load template: Invalid XML", 'error');
         mainWorkspace.removeChangeListener(handleFinishedLoading);
-      }
-    };
-
-    const performTemplateOpen = () => {
-      if (isLanguageSwitch) {
-        triggerTransition(
-          targetLanguage,
-          `Loading "${template.title}" (${formatLanguageDisplay(targetLanguage)})`,
-          performLoad
-        );
-      } else {
-        performLoad();
       }
     };
 
@@ -984,13 +1017,13 @@ export default function App() {
         variant: 'danger',
         onConfirm: () => {
           setPendingConfirm(null);
-          performTemplateOpen();
+          performLoad();
         },
       });
     } else {
-      performTemplateOpen();
+      performLoad();
     }
-  }, [currentLanguage, getCurrentWorkspaceXmlText, mainWorkspace, padWorkspaceViewport, proMode, showToast, triggerTransition]);
+  }, [currentLanguage, getCurrentWorkspaceXmlText, mainWorkspace, padWorkspaceViewport, refreshPolyglotState, showToast]);
 
   const handleLanguageChange = useCallback((newLanguage) => {
     if (newLanguage === currentLanguage) return;
@@ -999,49 +1032,32 @@ export default function App() {
       return;
     }
 
-    const outgoingXml = !activeChallengeRef.current ? getCurrentWorkspaceXmlText() : '';
+    setCurrentLanguage(newLanguage);
+    window._currentLanguage = newLanguage;
+
     if (!activeChallengeRef.current) {
-      if (outgoingXml) saveAutosavedWorkspace(currentLanguage, outgoingXml);
-      else clearAutosavedWorkspace(currentLanguage);
+      const currentXml = getCurrentWorkspaceXmlText();
+      saveSharedWorkspaceProject(newLanguage, currentXml);
     }
 
-    triggerTransition(
-      newLanguage,
-      `Switching to ${formatLanguageDisplay(newLanguage)} Studio`,
-      async () => {
-        await ensureLanguageModules(newLanguage, { proMode });
-        setActiveTutorial(null);
-        setShowTutorials(false);
-        setShowTemplatesModal(false);
-        setCurrentLanguage(newLanguage);
-
-        if (mainWorkspace) {
-          try {
-            window._currentLanguage = newLanguage;
-            const newToolboxConfig = getToolboxConfig(newLanguage, { proMode });
-            mainWorkspace.updateToolbox(newToolboxConfig);
-
-            const restored = loadAutosavedWorkspace(newLanguage);
-            if (restored?.xml && restored.xml.includes('<block')) {
-              const xmlDom = globalThis.Blockly.utils.xml.textToDom(restored.xml);
-              globalThis.Blockly.Xml.clearWorkspaceAndLoadFromXml(xmlDom, mainWorkspace);
-              setBlockCount(mainWorkspace.getAllBlocks(false).length);
-              padWorkspaceViewport(mainWorkspace);
-            } else {
-              mainWorkspace.clear();
-              setBlockCount(0);
-            }
-            purgeUnusedWorkspaceVariables(mainWorkspace);
-            mainWorkspace.clearUndo?.();
-            mainWorkspace.hideChaff?.();
-            setCode(generateCodeForWorkspace(mainWorkspace, newLanguage));
-          } catch (err) {
-            console.error("Error changing language workspace:", err);
-          }
-        }
+    if (mainWorkspace) {
+      try {
+        refreshPolyglotState(mainWorkspace, newLanguage);
+      } catch (err) {
+        console.error('Error syncing language target:', err);
       }
-    );
-  }, [currentLanguage, getCurrentWorkspaceXmlText, mainWorkspace, padWorkspaceViewport, proMode, showToast, triggerTransition]);
+    }
+
+    ensureAllLanguageGenerators({ proMode })
+      .then(() => {
+        if (mainWorkspace && (window._currentLanguage || 'python') === newLanguage) {
+          refreshPolyglotState(mainWorkspace, newLanguage);
+        }
+      })
+      .catch((err) => {
+        console.warn('Background polyglot warmup warning:', err);
+      });
+  }, [currentLanguage, getCurrentWorkspaceXmlText, mainWorkspace, proMode, refreshPolyglotState, showToast]);
 
   useEffect(() => {
     if (!mainWorkspace) return;
@@ -1083,6 +1099,15 @@ export default function App() {
     if (!selectedBlock || !code) return null;
     return findCodeLineForBlock(selectedBlock, code)?.lineNumber || null;
   }, [selectedBlock, code]);
+
+  const activeCodeLines = useMemo(() => {
+    if (!selectedBlock) return { python: null, javascript: null, java: null };
+    return {
+      python: allCodes.python ? findCodeLineForBlock(selectedBlock, allCodes.python)?.lineNumber || null : null,
+      javascript: allCodes.javascript ? findCodeLineForBlock(selectedBlock, allCodes.javascript)?.lineNumber || null : null,
+      java: allCodes.java ? findCodeLineForBlock(selectedBlock, allCodes.java)?.lineNumber || null : null,
+    };
+  }, [selectedBlock, allCodes]);
 
   const insertBlockOnCanvas = useCallback(
     (blockType, label) => {
@@ -1241,6 +1266,7 @@ export default function App() {
         onOpenLibrary={() => setShowProjectLibrary(true)}
         onOpenCommandPalette={() => setShowCommandPalette(true)}
         currentLanguage={currentLanguage}
+        compatibility={compatibility}
         onLanguageChange={handleLanguageChange}
       />
       {staleChunkDetected && (
@@ -1276,6 +1302,7 @@ export default function App() {
           {startupModulesReady && (
             <BlocklyEditor
               onCodeChange={setCode}
+              onAllCodesChange={handleAllCodesChange}
               toolboxConfig={toolboxConfig}
               onWorkspaceCreated={setMainWorkspace}
               onWorkspaceStats={handleWorkspaceStats}
@@ -1289,10 +1316,11 @@ export default function App() {
               }}
               isToolboxCollapsed={isToolboxCollapsed}
               isCodePanelOpen={!isCollapsed}
+              compareMode={compareMode}
               isChallengeActive={Boolean(activeChallenge)}
             />
           )}
-          {blockCount === 0 && !activeTutorial && !activeChallenge && !onboardingDismissed && (
+          {blockCount === 0 && !activeTutorial && !activeChallenge && !onboardingDismissed && !isFlyoutOpen && isCollapsed && (
             <WorkspaceOnboarding
               currentLanguage={currentLanguage}
               onOpenTemplates={openTemplatesModal}
@@ -1332,10 +1360,17 @@ export default function App() {
               <CodePanel
                 ref={codePanelRef}
                 code={code}
+                allCodes={allCodes}
+                compatibility={compatibility}
+                activeCodeLines={activeCodeLines}
+                compareMode={compareMode}
+                onCompareModeChange={setCompareMode}
+                getWorkspaceXml={getCurrentWorkspaceXmlText}
                 isCollapsed={isCollapsed}
                 onToggleCollapse={toggleCollapsed}
                 onDownload={downloadFile}
                 currentLanguage={currentLanguage}
+                onSelectLanguage={handleLanguageChange}
                 runtimeCapability={runtimeCapability}
                 onLocateCodeLine={handleLocateCodeLine}
                 activeCodeLine={activeCodeLine}

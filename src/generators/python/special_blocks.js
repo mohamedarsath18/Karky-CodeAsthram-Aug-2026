@@ -1,12 +1,8 @@
 import { pythonGenerator as Python } from 'blockly/python';
 
-// ==============================================================================
-// Special Blocks Generators for Issues 7-10
-// ==============================================================================
+// Special blocks generators
 
-// ============================================================================
-// Issue 7: Initialize list with object (e.g., queue = [self.root])
-// ============================================================================
+// Initialize list with values (e.g. queue = [self.root])
 Python.forBlock['list_create_with_values'] = function (block) {
     const items = Python.valueToCode(block, 'ITEMS', Python.ORDER_NONE) || '';
     // If items is a single value, wrap it in a list
@@ -21,9 +17,7 @@ Python.forBlock['list_create_single_item'] = function (block) {
     return [`[${item}]`, Python.ORDER_ATOMIC];
 };
 
-// ============================================================================
-// Issue 8: CSV Writer Blocks
-// ============================================================================
+// CSV writer blocks
 Python.forBlock['csv_writer_create'] = function (block) {
     Python.addImport('import csv');
     const file = Python.valueToCode(block, 'FILE', Python.ORDER_NONE) || 'None';
@@ -63,9 +57,7 @@ Python.forBlock['csv_reader_create'] = function (block) {
     return [`csv.reader(${file})`, Python.ORDER_FUNCTION_CALL];
 };
 
-// ============================================================================
-// Issue 9: Check if file exists
-// ============================================================================
+// Check if file exists
 Python.forBlock['file_exists_check'] = function (block) {
     Python.addImport('import os');
     const path = Python.valueToCode(block, 'PATH', Python.ORDER_NONE) || '""';
@@ -84,9 +76,7 @@ Python.forBlock['file_isdir_check'] = function (block) {
     return [`os.path.isdir(${path})`, Python.ORDER_FUNCTION_CALL];
 };
 
-// ============================================================================
-// Issue 10: Access 2D list element
-// ============================================================================
+// Access 2D list element
 Python.forBlock['list_2d_get'] = function (block) {
     const list = Python.valueToCode(block, 'LIST', Python.ORDER_MEMBER) || '[]';
     const row = Python.valueToCode(block, 'ROW', Python.ORDER_NONE) || '0';

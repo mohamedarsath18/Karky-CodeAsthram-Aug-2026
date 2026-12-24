@@ -47,7 +47,6 @@ export default function WorkspaceTransitionLoader({
           <span className="transition-pill-text">
             {customMessage || config.headline}
           </span>
-          <span className="transition-pill-pulse" aria-hidden="true" />
         </motion.div>
       )}
     </AnimatePresence>
