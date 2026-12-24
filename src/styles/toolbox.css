@@ -432,23 +432,41 @@ input#toolbox-search-input:focus-visible,
 
 .asthram-renderer .blocklyFieldRect,
 .asthram-renderer .blocklyEditableText > rect {
-  fill: rgba(255, 255, 255, 0.92) !important;
-  stroke: rgba(15, 23, 42, 0.18) !important;
+  fill: #FFFFFF !important;
+  fill-opacity: 0.94 !important;
+  stroke: rgba(15, 23, 42, 0.16) !important;
   stroke-width: 1px !important;
   rx: 4px !important;
   ry: 4px !important;
 }
 
-.asthram-renderer .blocklyEditableField .blocklyText,
-.asthram-renderer .blocklyFieldDropdown .blocklyText,
-.asthram-renderer .blocklyEditableText > text,
-.asthram-renderer .blocklyDropdownText {
+/* Use dark ink strictly on light field chips; keep bare fields (like variables_get) white on colored blocks */
+.asthram-renderer rect.blocklyFieldRect ~ text,
+.asthram-renderer .blocklyEditableText > rect ~ text {
   fill: #0F172A !important;
   font-weight: 600 !important;
 }
 
-.asthram-renderer .blocklyDropdownText + text {
+.asthram-renderer rect.blocklyFieldRect ~ text .blocklyDropdownText,
+.asthram-renderer rect.blocklyFieldRect ~ text tspan {
+  fill: #0F172A !important;
+}
+
+.asthram-renderer rect.blocklyFieldRect ~ .blocklyDropdownText + text {
   fill: #334155 !important;
+}
+
+.asthram-renderer .blocklyEditableField:not(:has(> .blocklyFieldRect)) > text,
+.asthram-renderer .blocklyNonEditableField:not(:has(> .blocklyFieldRect)) > text,
+.asthram-renderer .blocklyVariableField:not(:has(> .blocklyFieldRect)) > text,
+.asthram-renderer .blocklyEditableField:not(:has(> .blocklyFieldRect)) .blocklyText,
+.asthram-renderer .blocklyNonEditableField:not(:has(> .blocklyFieldRect)) .blocklyText {
+  fill: #FFFFFF !important;
+  font-weight: 600 !important;
+}
+
+.asthram-renderer .blocklyFlyoutLabelText {
+  fill: #1E293B !important;
 }
 
 [data-theme="dark"] .asthram-renderer .blocklyPathLight {
@@ -457,8 +475,13 @@ input#toolbox-search-input:focus-visible,
 
 [data-theme="dark"] .asthram-renderer .blocklyFieldRect,
 [data-theme="dark"] .asthram-renderer .blocklyEditableText > rect {
-  fill: rgba(248, 250, 252, 0.92) !important;
+  fill: #F8FAFC !important;
+  fill-opacity: 0.94 !important;
   stroke: rgba(15, 23, 42, 0.24) !important;
+}
+
+[data-theme="dark"] .asthram-renderer .blocklyFlyoutLabelText {
+  fill: #E2E8F0 !important;
 }
 
 /* Viewport-locked corner dock under Bag and Trash SVGs */
