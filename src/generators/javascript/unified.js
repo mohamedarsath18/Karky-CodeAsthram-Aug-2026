@@ -7,11 +7,11 @@ JS.forBlock['essentials_bool_literal'] = function (block) {
 JS.forBlock['essentials_in_check'] = function (block) {
   const a = JS.valueToCode(block, 'A', JS.ORDER_NONE) || '""';
   const b = JS.valueToCode(block, 'B', JS.ORDER_MEMBER) || '[]';
-  const expr = `(Array.isArray(${b}) || typeof ${b} === 'string' ? ${b}.includes(${a}) : (${a} in ${b}))`;
+  const expr = `((_b, _a) => (_b instanceof Set || _b instanceof Map ? _b.has(_a) : (Array.isArray(_b) || typeof _b === 'string' ? _b.includes(_a) : (_b && typeof _b === 'object' ? (_a in _b) : false))))(${b}, ${a})`;
   if (block.getFieldValue('OP') === 'NOT_IN') {
     return [`!${expr}`, JS.ORDER_LOGICAL_NOT];
   }
-  return [expr, JS.ORDER_CONDITIONAL];
+  return [expr, JS.ORDER_FUNCTION_CALL];
 };
 
 JS.forBlock['essentials_num_minmax'] = function (block) {

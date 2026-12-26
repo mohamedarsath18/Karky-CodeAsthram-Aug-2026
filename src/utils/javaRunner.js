@@ -24,8 +24,12 @@ export function transpileJavaToJS(javaCode) {
   js = js.replace(/^(?:\s*)import\s+[^;]+;/gm, '');
   js = js.replace(/^(?:\s*)package\s+[^;]+;/gm, '');
 
-  // 2. Remove generic type parameters <...> in new instantiations and declarations
-  js = js.replace(/new\s+([a-zA-Z0-9_.]+)\s*<[^>]*>/g, 'new $1');
+  // 2. Strip generic type parameters (including nested generics like ArrayList<ArrayList<Integer>>)
+  for (let pass = 0; pass < 4; pass++) {
+    const next = js.replace(/\b(new\s+[A-Za-z0-9_.]+|ArrayList|HashMap|HashSet|List|Map|Set|Collection|Iterable)\s*<[^<>]*>/g, '$1');
+    if (next === js) break;
+    js = next;
+  }
   js = js.replace(/Map\.of/g, 'MapHelper.of');
 
   // 3. Extract main method statements using exact brace matching
@@ -85,15 +89,47 @@ export function transpileJavaToJS(javaCode) {
     return `function ${mName}(${cleanParams}) {`;
   });
 
-  // 7. Convert methods inside outer classes: inside `class ClassName { ... }`, convert `function methodName(...)` back to `methodName(...)`, and constructors to constructor(...)
-  js = js.replace(/(class\s+([a-zA-Z_]\w*)[\s\S]*?\{)([\s\S]*?)(\}\s*$|\}\s*(?=class|function))/g, (match, classHead, className, classBody, classFoot) => {
-    let cleanBody = classBody.replace(/function\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)\s*\{/g, (m, mName, params) => {
-      if (mName === className) return `constructor(${params}) {`;
+  // 7. Convert methods & constructors inside outer classes cleanly using balanced braces
+  let transformed = '';
+  let scanIdx = 0;
+  const classRe = /\bclass\s+([a-zA-Z_]\w*)(?:\s+extends\s+[a-zA-Z_]\w*)?\s*\{/g;
+  let cm;
+  while ((cm = classRe.exec(js)) !== null) {
+    transformed += js.slice(scanIdx, cm.index);
+    const openBrace = cm.index + cm[0].length - 1;
+    const closeBrace = extractBalancedGroup(js, openBrace, '{', '}');
+    if (closeBrace === -1) {
+      transformed += js.slice(cm.index);
+      scanIdx = js.length;
+      break;
+    }
+    const className = cm[1];
+    const head = js.slice(cm.index, openBrace + 1);
+    let body = js.slice(openBrace + 1, closeBrace - 1);
+    const hasExtends = /\bextends\s+[A-Za-z_]\w*\b/.test(head);
+    const hasSuperCall = /\bsuper\s*\(/.test(body);
+    body = body.replace(/function\s+([a-zA-Z_]\w*)\s*\(([^)]*)\)\s*\{/g, (_, mName, params) => {
+      if (mName === className) return `constructor(${params}) {${hasExtends && !hasSuperCall ? ' super();' : ''}`;
       return `${mName}(${params}) {`;
     });
-    cleanBody = cleanBody.replace(new RegExp(`(?:public|private|protected|static|\\s)*${className}\\s*\\(([^)]*)\\)\\s*\\{`, 'g'), 'constructor($1) {');
-    return `${classHead}${cleanBody}${classFoot}`;
-  });
+    const ctorRx = new RegExp(`(?:public|private|protected|static|\\s)*\\b${className}\\s*\\(([^)]*)\\)\\s*\\{`, 'g');
+    body = body.replace(ctorRx, (_, params) => {
+      const cleanParams = params.split(',').map(p => p.trim().split(/\s+/).pop()).filter(Boolean).join(', ');
+      return `constructor(${cleanParams}) {${hasExtends && !hasSuperCall ? ' super();' : ''}`;
+    });
+    // Strip Java access/type modifiers from class field declarations (`private double width = 0.0;` -> `width = 0.0;`)
+    body = body.replace(
+      /^(\s*)(?:(?:public|private|protected)\s+)?(?:static\s+)?(?:final\s+)?(?:var|int|double|float|long|short|byte|boolean|char|String|Object|ArrayList|HashMap|HashSet|List|Map|Set|[A-Z]\w*)(?:<[^>]+>)?\s+([a-zA-Z_]\w*)\s*(=|;)/gm,
+      (match, indent, fName, suffix) => {
+        if (['return', 'if', 'while', 'for', 'let', 'const', 'var', 'function', 'class', 'switch', 'break', 'continue'].includes(fName)) return match;
+        return `${indent}${fName}${suffix === '=' ? ' =' : ';'}`;
+      }
+    );
+    transformed += `${head}${body}}`;
+    scanIdx = closeBrace;
+    classRe.lastIndex = closeBrace;
+  }
+  js = transformed + js.slice(scanIdx);
 
   // Append main body statements at the bottom of JS script
   js = js + '\n' + mainStatements;
@@ -132,12 +168,42 @@ export function transpileJavaToJS(javaCode) {
   // Convert Java type casting safely across complex expressions like `(float) new Scanner(System.in).nextLine()` or `(int) (a + b)`
   js = replaceJavaCasts(js);
 
+  // Convert Java lambdas (`v -> ...` / `(a, b) -> ...`) without touching `->` inside string literals
+  const preservedStrings = [];
+  js = js.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, (m) => {
+    const token = `__JSTR_${preservedStrings.length}__`;
+    preservedStrings.push(m);
+    return token;
+  });
+  js = js.replace(/\b([A-Za-z_]\w*)\s*->/g, '$1 =>');
+  js = js.replace(/\(([^()]*)\)\s*->/g, '($1) =>');
+  js = js.replace(/\.length\(\)/g, '.length');
+  js = js.replace(/\.(?:intValue|doubleValue)\(\)/g, '');
+  js = js.replace(/__JSTR_(\d+)__/g, (_, i) => preservedStrings[Number(i)]);
+
   // Bridge String.valueOf(...) safely (avoid JS Function.prototype.valueOf returning [Function: String])
   if (/\bString\.valueOf\s*\(/.test(js)) {
     js =
       "const __javaStringValueOf = (v) => (v === null || v === undefined ? 'null' : String(v));\n" +
       js.replace(/\bString\.valueOf\s*\(/g, '__javaStringValueOf(');
   }
+
+  // Bridge .contains(...) across String, ArrayList, HashSet
+  js = replaceJavaContains(js);
+  if (js.includes('__javaContains(')) {
+    js =
+      "const __javaContains = (target, sub) => (target && typeof target.contains === 'function' ? target.contains(sub) : String(target ?? '').includes(String(sub ?? '')));\n" +
+      js;
+  }
+
+  // Normalize Java Locale.ROOT in toUpperCase(Locale.ROOT) / toLowerCase(Locale.ROOT) and bridge Character.isLetter
+  js = js.replace(/\.(toUpperCase|toLowerCase)\(\s*Locale\.ROOT\s*\)/g, '.$1()');
+  if (/\bCharacter\.isLetter\s*\(/.test(js)) {
+    js =
+      'const __javaCharIsLetter = (c) => /^[A-Za-z]$/.test(String(c ?? ""));\n' +
+      js.replace(/\bCharacter\.isLetter\s*\(/g, '__javaCharIsLetter(');
+  }
+  js = js.replace(/\b(\w+)\.charAt\(0\)/g, 'String($1).charAt(0)');
 
   return js;
 }
@@ -163,57 +229,122 @@ function extractBalancedGroup(src, openIdx, openCh, closeCh) {
 }
 
 function replaceJavaCasts(src) {
-  const castRe = /\((int|long|short|byte|double|float)\)\s*/g;
-  let out = '';
-  let cursor = 0;
-  let match;
-  while ((match = castRe.exec(src)) !== null) {
-    const start = match.index;
-    let pos = castRe.lastIndex;
-    if (pos >= src.length) break;
+  let current = src;
+  for (let pass = 0; pass < 6; pass++) {
+    const castRe = /\((int|long|short|byte|double|float|Number)\)\s*/g;
+    let out = '';
+    let cursor = 0;
+    let changed = false;
+    let match;
+    while ((match = castRe.exec(current)) !== null) {
+      changed = true;
+      const start = match.index;
+      let pos = castRe.lastIndex;
+      if (pos >= current.length) break;
 
-    // Optional `new ` prefix
-    const newMatch = /^new\s+/.exec(src.slice(pos));
-    if (newMatch) pos += newMatch[0].length;
+      const newMatch = /^new\s+/.exec(current.slice(pos));
+      if (newMatch) pos += newMatch[0].length;
 
-    if (src[pos] === '(') {
-      const endParen = extractBalancedGroup(src, pos, '(', ')');
-      if (endParen === -1) continue;
-      pos = endParen;
-    } else {
-      const idMatch = /^[A-Za-z0-9_.]+/.exec(src.slice(pos));
-      if (!idMatch) continue;
-      pos += idMatch[0].length;
-    }
-
-    // Consume chained calls/properties/brackets like `(System.in).nextLine()`
-    while (pos < src.length) {
-      if (src[pos] === '(') {
-        const endCall = extractBalancedGroup(src, pos, '(', ')');
-        if (endCall === -1) break;
-        pos = endCall;
-      } else if (src[pos] === '[') {
-        const endArr = extractBalancedGroup(src, pos, '[', ']');
-        if (endArr === -1) break;
-        pos = endArr;
-      } else if (src[pos] === '.') {
-        const propMatch = /^\.[A-Za-z0-9_]+/.exec(src.slice(pos));
-        if (!propMatch) break;
-        pos += propMatch[0].length;
+      if (current[pos] === '(') {
+        const endParen = extractBalancedGroup(current, pos, '(', ')');
+        if (endParen === -1) continue;
+        pos = endParen;
       } else {
-        break;
+        const idMatch = /^[A-Za-z0-9_.]+/.exec(current.slice(pos));
+        if (!idMatch) continue;
+        pos += idMatch[0].length;
+      }
+
+      while (pos < current.length) {
+        if (current[pos] === '(') {
+          const endCall = extractBalancedGroup(current, pos, '(', ')');
+          if (endCall === -1) break;
+          pos = endCall;
+        } else if (current[pos] === '[') {
+          const endArr = extractBalancedGroup(current, pos, '[', ']');
+          if (endArr === -1) break;
+          pos = endArr;
+        } else if (current[pos] === '.') {
+          const propMatch = /^\.[A-Za-z0-9_]+/.exec(current.slice(pos));
+          if (!propMatch) break;
+          pos += propMatch[0].length;
+        } else {
+          break;
+        }
+      }
+
+      const operand = current.slice(castRe.lastIndex, pos).trim();
+      if (!operand) continue;
+      const fn = match[1] === 'double' || match[1] === 'float' || match[1] === 'Number' ? 'Number' : 'Math.floor';
+      out += current.slice(cursor, start) + `${fn}(${operand})`;
+      cursor = pos;
+      castRe.lastIndex = pos;
+    }
+    if (!changed) break;
+    current = out + current.slice(cursor);
+  }
+  return current;
+}
+
+function replaceJavaContains(src) {
+  let current = src;
+  for (let pass = 0; pass < 8; pass++) {
+    const idx = current.indexOf('.contains(');
+    if (idx === -1) break;
+    let inStr = null;
+    for (let k = 0; k < idx; k++) {
+      const ch = current[k];
+      if (inStr) {
+        if (ch === '\\') { k++; continue; }
+        if (ch === inStr) inStr = null;
+      } else if (ch === '"' || ch === "'") {
+        inStr = ch;
       }
     }
+    if (inStr) break;
 
-    const operand = src.slice(castRe.lastIndex, pos).trim();
-    if (!operand) continue;
-    const fn = match[1] === 'double' || match[1] === 'float' ? 'Number' : 'Math.floor';
-    out += src.slice(cursor, start) + `${fn}(${operand})`;
-    cursor = pos;
-    castRe.lastIndex = pos;
+    let start = idx - 1;
+    while (start >= 0 && /\s/.test(current[start])) start--;
+    if (start < 0) break;
+
+    if (current[start] === ')' || current[start] === '"' || current[start] === "'" || current[start] === ']') {
+      while (start >= 0) {
+        const ch = current[start];
+        if (ch === ')') {
+          let depth = 0;
+          while (start >= 0) {
+            if (current[start] === ')') depth++;
+            else if (current[start] === '(') { depth--; if (depth === 0) break; }
+            start--;
+          }
+          start--;
+          while (start >= 0 && /[A-Za-z0-9_$.]/.test(current[start])) start--;
+        } else if (ch === '"' || ch === "'") {
+          const quote = ch;
+          start--;
+          while (start >= 0 && !(current[start] === quote && current[start - 1] !== '\\')) start--;
+          start--;
+          break;
+        } else if (/[A-Za-z0-9_$.]/.test(ch)) {
+          while (start >= 0 && /[A-Za-z0-9_$.]/.test(current[start])) start--;
+        } else {
+          break;
+        }
+      }
+      start++;
+    } else {
+      while (start >= 0 && /[A-Za-z0-9_$.]/.test(current[start])) start--;
+      start++;
+    }
+
+    const targetExpr = current.slice(start, idx).trim();
+    const openParen = idx + '.contains('.length - 1;
+    const closeParen = extractBalancedGroup(current, openParen, '(', ')');
+    if (!targetExpr || closeParen === -1) break;
+    const argExpr = current.slice(openParen + 1, closeParen - 1).trim();
+    current = `${current.slice(0, start)}__javaContains(${targetExpr}, ${argExpr})${current.slice(closeParen)}`;
   }
-  out += src.slice(cursor);
-  return out;
+  return current;
 }
 
 export function executeJavaCode(code, inputs = []) {
@@ -340,14 +471,18 @@ export function executeJavaCode(code, inputs = []) {
         return false;
       }
       clear() { this.length = 0; }
+      isEmpty() { return this.length === 0; }
+      stream() { return makeStream(this); }
       toString() {
         return `[${this.map(i => (i === null || i === undefined ? 'null' : String(i))).join(', ')}]`;
       }
     }
 
+    const mapSizeDesc = Object.getOwnPropertyDescriptor(Map.prototype, 'size');
     class HashMap extends Map {
       put(key, value) { this.set(key, value); return value; }
-      size() { return this.size; }
+      size() { return mapSizeDesc ? mapSizeDesc.get.call(this) : 0; }
+      isEmpty() { return this.size() === 0; }
       containsKey(key) { return this.has(key); }
       containsValue(val) { return Array.from(this.values()).includes(val); }
       keySet() { return new ArrayList(Array.from(this.keys())); }
@@ -364,6 +499,7 @@ export function executeJavaCode(code, inputs = []) {
       }
     }
 
+    const setSizeDesc = Object.getOwnPropertyDescriptor(Set.prototype, 'size');
     class HashSet extends Set {
       constructor(initialCollection) {
         super();
@@ -374,7 +510,8 @@ export function executeJavaCode(code, inputs = []) {
       add(item) { super.add(item); return true; }
       contains(item) { return this.has(item); }
       remove(item) { return this.delete(item); }
-      size() { return this.size; }
+      size() { return setSizeDesc ? setSizeDesc.get.call(this) : 0; }
+      isEmpty() { return this.size() === 0; }
       toString() {
         return `[${Array.from(this).join(', ')}]`;
       }
@@ -398,6 +535,8 @@ export function executeJavaCode(code, inputs = []) {
       const items = Array.isArray(arr) ? arr : [];
       return {
         map: (fn) => makeStream(items.map(fn)),
+        mapToInt: (fn) => makeStream(items.map(fn)),
+        mapToDouble: (fn) => makeStream(items.map(fn)),
         filter: (fn) => makeStream(items.filter(fn)),
         sorted: () => makeStream([...items].sort((a, b) => Number(a) - Number(b))),
         skip: (n) => makeStream(items.slice(Math.max(0, Number(n) || 0))),
@@ -620,6 +759,19 @@ export async function executeJavaCodeAsync(code, options = {}) {
             return item;
           }
           size() { return this.length; }
+          isEmpty() { return this.length === 0; }
+          stream() {
+            const items = Array.from(this);
+            const makeSubStream = (arr) => ({
+              mapToInt: (fn) => makeSubStream(arr.map((v) => Math.trunc(Number(fn ? fn(v) : v) || 0))),
+              mapToDouble: (fn) => makeSubStream(arr.map((v) => Number(fn ? fn(v) : v) || 0)),
+              sum: () => arr.reduce((a, b) => a + (Number(b) || 0), 0),
+              average: () => ({ orElse: (fb = 0) => (arr.length ? arr.reduce((a, b) => a + (Number(b) || 0), 0) / arr.length : fb) }),
+              min: () => ({ orElse: (fb = 0) => (arr.length ? Math.min(...arr.map(Number)) : fb) }),
+              max: () => ({ orElse: (fb = 0) => (arr.length ? Math.max(...arr.map(Number)) : fb) }),
+            });
+            return makeSubStream(items);
+          }
           contains(item) { return this.includes(item); }
           indexOf(item) { return super.indexOf(item); }
           remove(itemOrIndex) {
@@ -631,9 +783,11 @@ export async function executeJavaCodeAsync(code, options = {}) {
           clear() { this.length = 0; }
           toString() { return "[" + this.map(i => (i === null || i === undefined ? "null" : String(i))).join(", ") + "]"; }
         }
+        const mapSizeDesc = Object.getOwnPropertyDescriptor(Map.prototype, "size");
         class HashMap extends Map {
           put(key, value) { this.set(key, value); return value; }
-          size() { return this.size; }
+          size() { return mapSizeDesc ? mapSizeDesc.get.call(this) : 0; }
+          isEmpty() { return this.size() === 0; }
           containsKey(key) { return this.has(key); }
           containsValue(val) { return Array.from(this.values()).includes(val); }
           keySet() { return new ArrayList(Array.from(this.keys())); }
@@ -641,12 +795,14 @@ export async function executeJavaCodeAsync(code, options = {}) {
           putAll(otherMap) { if (otherMap && otherMap.forEach) otherMap.forEach((v, k) => this.set(k, v)); }
           toString() { const pairs = []; this.forEach((v, k) => pairs.push(k + "=" + v)); return "{" + pairs.join(", ") + "}"; }
         }
+        const setSizeDesc = Object.getOwnPropertyDescriptor(Set.prototype, "size");
         class HashSet extends Set {
           constructor(initialCollection) { super(); if (Array.isArray(initialCollection)) initialCollection.forEach(item => this.add(item)); }
           add(item) { super.add(item); return true; }
           contains(item) { return this.has(item); }
           remove(item) { return this.delete(item); }
-          size() { return this.size; }
+          size() { return setSizeDesc ? setSizeDesc.get.call(this) : 0; }
+          isEmpty() { return this.size() === 0; }
           toString() { return "[" + Array.from(this).join(", ") + "]"; }
         }
         const MapHelper = {

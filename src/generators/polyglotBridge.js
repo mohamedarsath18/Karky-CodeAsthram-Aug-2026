@@ -17,19 +17,23 @@ import { Order } from 'blockly/javascript';
 import { getBlockLanguageCompatibility } from '../utils/polyglotRegistry.js';
 
 function pyVal(block, name, fallback = 'None') {
+  if (!block?.getInput?.(name)) return fallback;
   return Python.valueToCode(block, name, Python.ORDER_NONE) || fallback;
 }
 
 function pyStmt(block, name, fallback = '  pass\n') {
+  if (!block?.getInput?.(name)) return fallback;
   const body = Python.statementToCode(block, name);
   return body && body.trim() ? body : fallback;
 }
 
 function jsVal(block, name, fallback = '0', generator = JS) {
+  if (!block?.getInput?.(name)) return fallback;
   return generator.valueToCode(block, name, generator.ORDER_NONE ?? Order.NONE) || fallback;
 }
 
 function javaVal(block, name, fallback = '0', generator = Java) {
+  if (!block?.getInput?.(name)) return fallback;
   return generator.valueToCode(block, name, Order.NONE) || fallback;
 }
 
@@ -41,6 +45,19 @@ function registerIfMissing(gen, type, fn) {
   if (gen?.forBlock && !gen.forBlock[type]) {
     gen.forBlock[type] = fn;
   }
+}
+
+function unwrapCallArgs(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed || trimmed === '[]') return '';
+  if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+    return trimmed.slice(1, -1).trim();
+  }
+  const asListMatch = trimmed.match(/^new ArrayList<[^>]*>\(Arrays\.asList\(([\s\S]*)\)\)$/);
+  if (asListMatch) return asListMatch[1].trim();
+  const listOfMatch = trimmed.match(/^List\.of\(([\s\S]*)\)$/);
+  if (listOfMatch) return listOfMatch[1].trim();
+  return trimmed;
 }
 
 // 1. Universal core gaps in JavaScript and Java
@@ -220,7 +237,8 @@ export function installPolyglotBridgeGenerators() {
 
   for (const kind of ['js_var_let', 'js_var_const', 'js_var_assign']) {
     registerIfMissing(Python, kind, (b) => {
-      const varName = b.getFieldValue('VAR') || 'x';
+      const rawVar = b.getFieldValue('VAR') || 'x';
+      const varName = kind === 'js_var_assign' ? rawVar.replace(/^this\./, 'self.') : rawVar;
       const val = pyVal(b, 'VALUE', '0');
       return `${varName} = ${val}\n`;
     });
@@ -593,8 +611,8 @@ export function installPolyglotBridgeGenerators() {
     return `public void ${name}(${params}) {\n${g.statementToCode(b, 'BODY')}}\n`;
   });
 
-  registerIfMissing(Python, 'js_instantiate', (b) => [`${b.getFieldValue('CLASS') || 'MyClass'}(${pyVal(b, 'ARGS', '')})`, Python.ORDER_FUNCTION_CALL]);
-  registerIfMissing(Java, 'js_instantiate', (b, g) => [`new ${b.getFieldValue('CLASS') || 'MyClass'}(${javaVal(b, 'ARGS', '', g)})`, Order.FUNCTION_CALL]);
+  registerIfMissing(Python, 'js_instantiate', (b) => [`${b.getFieldValue('CLASS') || 'MyClass'}(${unwrapCallArgs(pyVal(b, 'ARGS', ''))})`, Python.ORDER_FUNCTION_CALL]);
+  registerIfMissing(Java, 'js_instantiate', (b, g) => [`new ${b.getFieldValue('CLASS') || 'MyClass'}(${unwrapCallArgs(javaVal(b, 'ARGS', '', g))})`, Order.FUNCTION_CALL]);
 
   registerIfMissing(Python, 'js_class_extends', (b) => `class ${b.getFieldValue('NAME') || 'Child'}(${b.getFieldValue('PARENT') || 'Parent'}):\n${pyStmt(b, 'BODY')}`);
   registerIfMissing(Java, 'js_class_extends', (b, g) => `class ${b.getFieldValue('NAME') || 'Child'} extends ${b.getFieldValue('PARENT') || 'Parent'} {\n${g.statementToCode(b, 'BODY')}}\n`);
@@ -798,8 +816,33 @@ export function installPolyglotBridgeGenerators() {
   registerIfMissing(Python, 'java_field_define', (b) => `${b.getFieldValue('NAME') || 'myField'} = ${pyVal(b, 'VALUE', 'None')}\n`);
   registerIfMissing(JS, 'java_field_define', (b, g) => `${b.getFieldValue('NAME') || 'myField'} = ${jsVal(b, 'VALUE', 'null', g)};\n`);
 
-  registerIfMissing(Python, 'java_instantiate', (b) => [`${b.getFieldValue('CLASS') || 'MyClass'}(${pyVal(b, 'ARGS', '')})`, Python.ORDER_FUNCTION_CALL]);
-  registerIfMissing(JS, 'java_instantiate', (b, g) => [`new ${b.getFieldValue('CLASS') || 'MyClass'}(${jsVal(b, 'ARGS', '', g)})`, Order.FUNCTION_CALL]);
+  registerIfMissing(Python, 'java_instantiate', (b) => [`${b.getFieldValue('CLASS') || 'MyClass'}(${unwrapCallArgs(pyVal(b, 'ARGS', ''))})`, Python.ORDER_FUNCTION_CALL]);
+  registerIfMissing(JS, 'java_instantiate', (b, g) => [`new ${b.getFieldValue('CLASS') || 'MyClass'}(${unwrapCallArgs(jsVal(b, 'ARGS', '', g))})`, Order.FUNCTION_CALL]);
+
+  // Extended OOP member & method access in JS and Java
+  registerIfMissing(JS, 'oop_self_set_attribute', (b, g) => `this.${b.getFieldValue('ATTR') || 'attribute'} = ${jsVal(b, 'VALUE', 'null', g)};\n`);
+  registerIfMissing(Java, 'oop_self_set_attribute', (b, g) => `this.${b.getFieldValue('ATTR') || 'attribute'} = ${javaVal(b, 'VALUE', 'null', g)};\n`);
+
+  registerIfMissing(JS, 'oop_self_get_attribute', (b) => [`this.${b.getFieldValue('ATTR') || 'attribute'}`, Order.MEMBER]);
+  registerIfMissing(Java, 'oop_self_get_attribute', (b) => [`this.${b.getFieldValue('ATTR') || 'attribute'}`, Order.MEMBER]);
+
+  registerIfMissing(JS, 'oop_self_call_method', (b, g) => [`this.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(jsVal(b, 'ARGS', '', g))})`, Order.FUNCTION_CALL]);
+  registerIfMissing(Java, 'oop_self_call_method', (b, g) => [`this.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(javaVal(b, 'ARGS', '', g))})`, Order.FUNCTION_CALL]);
+
+  registerIfMissing(JS, 'oop_self_call_method_statement', (b, g) => `this.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(jsVal(b, 'ARGS', '', g))});\n`);
+  registerIfMissing(Java, 'oop_self_call_method_statement', (b, g) => `this.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(javaVal(b, 'ARGS', '', g))});\n`);
+
+  registerIfMissing(JS, 'oop_object_call_method', (b, g) => [`${jsVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(jsVal(b, 'ARGS', '', g))})`, Order.FUNCTION_CALL]);
+  registerIfMissing(Java, 'oop_object_call_method', (b, g) => [`${javaVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(javaVal(b, 'ARGS', '', g))})`, Order.FUNCTION_CALL]);
+
+  registerIfMissing(JS, 'oop_object_call_method_statement', (b, g) => `${jsVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(jsVal(b, 'ARGS', '', g))});\n`);
+  registerIfMissing(Java, 'oop_object_call_method_statement', (b, g) => `${javaVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('METHOD') || 'method'}(${unwrapCallArgs(javaVal(b, 'ARGS', '', g))});\n`);
+
+  registerIfMissing(JS, 'oop_object_set_attribute', (b, g) => `${jsVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('ATTR') || 'attribute'} = ${jsVal(b, 'VALUE', 'null', g)};\n`);
+  registerIfMissing(Java, 'oop_object_set_attribute', (b, g) => `${javaVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('ATTR') || 'attribute'} = ${javaVal(b, 'VALUE', 'null', g)};\n`);
+
+  registerIfMissing(JS, 'oop_object_get_attribute', (b, g) => [`${jsVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('ATTR') || 'attribute'}`, Order.MEMBER]);
+  registerIfMissing(Java, 'oop_object_get_attribute', (b, g) => [`${javaVal(b, 'OBJECT', 'obj', g)}.${b.getFieldValue('ATTR') || 'attribute'}`, Order.MEMBER]);
 
   registerIfMissing(Python, 'java_try_catch', (b) => `try:\n${pyStmt(b, 'TRY')}except Exception as ${b.getFieldValue('VAR') || 'e'}:\n${pyStmt(b, 'CATCH')}`);
   registerIfMissing(JS, 'java_try_catch', (b, g) => `try {\n${g.statementToCode(b, 'TRY')}} catch (${b.getFieldValue('VAR') || 'e'}) {\n${g.statementToCode(b, 'CATCH')}}\n`);

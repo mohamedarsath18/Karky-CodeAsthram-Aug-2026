@@ -48,9 +48,9 @@ const LANGUAGE_LABELS = {
 };
 
 const PANEL_WIDTH_STORAGE_KEY = 'codeasthram-panel-width-v1';
-const DEFAULT_PANEL_WIDTH = 488;
+const DEFAULT_PANEL_WIDTH = 452;
 const MIN_PANEL_WIDTH = 310;
-const MAX_PANEL_WIDTH = 960;
+const MAX_PANEL_WIDTH = 780;
 
 function stripHtmlForParity(html) {
   return String(html || '')
@@ -124,6 +124,7 @@ const CodePanel = forwardRef(function CodePanel(
   const [showExecutionModal, setShowExecutionModal] = useState(false);
   const [executionOutput, setExecutionOutput] = useState('');
   const [executionError, setExecutionError] = useState('');
+  const [hasExecuted, setHasExecuted] = useState(false);
   const [executionStatusMsg, setExecutionStatusMsg] = useState('');
   const [clearOnRun, setClearOnRun] = useState(true);
   const [cdnFallbackPrompt, setCdnFallbackPrompt] = useState(false);
@@ -255,11 +256,13 @@ const CodePanel = forwardRef(function CodePanel(
     if (cached && (cached.executionOutput || cached.executionError || cached.stageSession)) {
       setExecutionOutput(cached.executionOutput || '');
       setExecutionError(cached.executionError || '');
+      setHasExecuted(Boolean(cached.executionOutput || cached.executionError));
       setStageSession(cached.stageSession || null);
       setIsOutputStale(cached.code !== code);
     } else {
       setExecutionOutput('');
       setExecutionError('');
+      setHasExecuted(false);
       setStageSession(null);
       setIsOutputStale(false);
     }
@@ -476,6 +479,7 @@ const CodePanel = forwardRef(function CodePanel(
       previousOutputSnapshot ? `${previousOutputSnapshot}<br>${stampHeader}${nextHtml}` : nextHtml;
 
     setIsExecuting(true);
+    setHasExecuted(false);
     setIsOutputStale(false);
     setDebugSession(null);
     pendingDebugTraceRef.current = false;
@@ -497,6 +501,7 @@ const CodePanel = forwardRef(function CodePanel(
         } else if (result.status === 'success') {
           const nextOut = formatRunOut(result.output);
           setExecutionOutput(nextOut);
+          setHasExecuted(true);
           updateRunCache('java', code, { executionOutput: nextOut, executionError: '' });
         } else {
           const nextErr = result.error || result.output;
@@ -525,6 +530,7 @@ const CodePanel = forwardRef(function CodePanel(
         } else if (result.status === 'success') {
           const nextOut = formatRunOut(result.output);
           setExecutionOutput(nextOut);
+          setHasExecuted(true);
           updateRunCache('javascript', code, { executionOutput: nextOut, executionError: '' });
         } else {
           const nextErr = result.error || result.output;
@@ -561,6 +567,7 @@ const CodePanel = forwardRef(function CodePanel(
         } else if (wasmRes.status === 'success') {
           const nextOut = formatRunOut(wasmRes.output);
           setExecutionOutput(nextOut);
+          setHasExecuted(true);
           updateRunCache('python', code, { executionOutput: nextOut, executionError: '' });
           if (wasmRes.hasPlots && !isSplitView) {
             setActiveTab('console');
@@ -584,6 +591,7 @@ const CodePanel = forwardRef(function CodePanel(
         } else if (offlineRes.status === 'success') {
           const nextOut = formatRunOut(offlineRes.output);
           setExecutionOutput(nextOut);
+          setHasExecuted(true);
           updateRunCache('python', code, { executionOutput: nextOut, executionError: '' });
         } else {
           const nextErr = offlineRes.error || 'Python execution failed.';
@@ -699,6 +707,7 @@ const CodePanel = forwardRef(function CodePanel(
       }
       pendingDebugTraceRef.current = false;
       setExecutionOutput(res.output);
+      setHasExecuted(true);
       setIsOutputStale(false);
       updateRunCache(currentLanguage, code, { executionOutput: res.output, executionError: '' });
       setAwaitingPrompt('');
@@ -1382,6 +1391,10 @@ const CodePanel = forwardRef(function CodePanel(
                 <span className="status-pill success" role="status">
                   Finished
                 </span>
+              ) : hasExecuted ? (
+                <span className="status-pill success" role="status">
+                  Done
+                </span>
               ) : (
                 <span className="console-idle-label">
                   Ready
@@ -1592,6 +1605,16 @@ const CodePanel = forwardRef(function CodePanel(
                 </div>
               ) : executionOutput ? (
                 <div key="console-output" ref={inlineOutputRef} className="execution-output" />
+              ) : hasExecuted ? (
+                <div key="console-done-no-output" className="code-empty-state">
+                  <div className="empty-state-icon">
+                    <ConsoleIcon size={24} />
+                  </div>
+                  <h4 className="empty-state-title">Finished with No Output</h4>
+                  <p className="empty-state-desc">
+                    The program ran cleanly without printing text. Add a print block to display values here.
+                  </p>
+                </div>
               ) : (
                 <div key="console-empty" className="code-empty-state">
                   <div className="empty-state-icon">
@@ -1601,6 +1624,17 @@ const CodePanel = forwardRef(function CodePanel(
                   <p className="empty-state-desc">
                     Click Run or press Ctrl+Enter to view output.
                   </p>
+                  {Boolean(code.trim()) && (
+                    <button
+                      type="button"
+                      className="local-ide-primary-btn"
+                      onClick={handleRunCode}
+                      style={{ marginTop: 10 }}
+                    >
+                      <HeroRunPlayIcon size={13} />
+                      <span>Run {langInfo.name}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>

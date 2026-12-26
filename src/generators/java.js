@@ -165,20 +165,24 @@ class JavaGenerator extends JavascriptGenerator {
         const classMap = new Map();
 
         for (const cCode of outerClasses) {
-            let cleanC = cCode.replace(/^public\s+class\s+([a-zA-Z_]\w*)/, 'class $1');
-            const match = cleanC.match(/class\s+([a-zA-Z_]\w*)\s*\{([\s\S]*)\}/);
+            const cleanC = cCode.replace(/^public\s+class\s+([a-zA-Z_]\w*)/, 'class $1');
+            const match = cleanC.match(/class\s+([a-zA-Z_]\w*)(?:\s+extends\s+([a-zA-Z_]\w*))?(?:\s+implements\s+[^{]+)?\s*\{([\s\S]*)\}/);
             if (!match) continue;
             const cName = match[1];
-            const cBody = match[2];
+            const superClause = match[2] ? ` extends ${match[2]}` : '';
+            const cBody = match[3];
 
             const lines = cBody.split('\n');
             const memberDeclarations = [];
             const bareStatements = [];
+            let innerBraceDepth = 0;
 
             for (const line of lines) {
                 const trimmed = line.trim();
                 if (!trimmed) continue;
-                if (
+                if (innerBraceDepth > 0) {
+                    memberDeclarations.push(line);
+                } else if (
                     /^(?:public|private|protected|static|final|abstract|\s)*(?:class|interface|enum|[\w<>\[\]]+\s+[a-zA-Z_]\w*\s*[\(=;])/.test(trimmed) ||
                     trimmed.startsWith('}') ||
                     trimmed.startsWith('{')
@@ -187,12 +191,15 @@ class JavaGenerator extends JavascriptGenerator {
                 } else {
                     bareStatements.push(line);
                 }
+                innerBraceDepth += (trimmed.match(/\{/g) || []).length - (trimmed.match(/\}/g) || []).length;
+                if (innerBraceDepth < 0) innerBraceDepth = 0;
             }
 
             if (!classMap.has(cName)) {
-                classMap.set(cName, { memberDeclarations, bareStatements });
+                classMap.set(cName, { superClause, memberDeclarations, bareStatements });
             } else {
                 const existing = classMap.get(cName);
+                if (!existing.superClause && superClause) existing.superClause = superClause;
                 existing.memberDeclarations.push(...memberDeclarations);
                 existing.bareStatements.push(...bareStatements);
             }
@@ -201,30 +208,49 @@ class JavaGenerator extends JavascriptGenerator {
         const cleanClasses = [];
         for (const [cName, data] of classMap.entries()) {
             const memberSet = new Map();
+            let memberDepth = 0;
+            let curMemberBuf = [];
+            let curMemberKey = '';
             for (const mem of data.memberDeclarations) {
                 const trimmed = mem.trim();
                 if (!trimmed) continue;
-                const matchCtor = trimmed.match(/^(?:public|private|protected|\s)*(\w+)\s*\(([^)]*)\)\s*\{([\s\S]*)\}/);
-                if (matchCtor && matchCtor[1] === cName) {
-                    const body = matchCtor[3].trim();
-                    const hasBody = body.length > 0;
-                    if (!memberSet.has('ctor_' + cName)) {
-                        memberSet.set('ctor_' + cName, { code: mem, hasBody });
-                    } else if (hasBody && !memberSet.get('ctor_' + cName).hasBody) {
-                        memberSet.set('ctor_' + cName, { code: mem, hasBody });
-                    }
+                if (memberDepth === 0) {
+                    curMemberBuf = [mem];
+                    curMemberKey = trimmed;
                 } else {
-                    memberSet.set(trimmed, { code: mem, hasBody: true });
+                    curMemberBuf.push(mem);
                 }
+                memberDepth += (trimmed.match(/\{/g) || []).length - (trimmed.match(/\}/g) || []).length;
+                if (memberDepth <= 0) {
+                    memberDepth = 0;
+                    const fullMember = curMemberBuf.join('\n');
+                    const matchCtor = curMemberKey.match(/^(?:public|private|protected|\s)*(\w+)\s*\(([^)]*)\)\s*\{/);
+                    if (matchCtor && matchCtor[1] === cName) {
+                        const innerBody = fullMember.replace(/^[^{]*\{/, '').replace(/\}[^}]*$/, '').trim();
+                        const hasBody = innerBody.length > 0;
+                        const ctorKey = `ctor_${cName}_${matchCtor[2].trim()}`;
+                        if (!memberSet.has(ctorKey) || hasBody) {
+                            memberSet.set(ctorKey, { code: fullMember, hasBody });
+                        }
+                    } else {
+                        memberSet.set(fullMember.trim(), { code: fullMember, hasBody: true });
+                    }
+                    curMemberBuf = [];
+                    curMemberKey = '';
+                }
+            }
+            if (curMemberBuf.length > 0) {
+                const fullMember = curMemberBuf.join('\n');
+                memberSet.set(fullMember.trim(), { code: fullMember, hasBody: true });
             }
 
             let bodyCode = Array.from(memberSet.values()).map(v => v.code).join('\n') + '\n';
-            if (data.bareStatements.length > 0 && !memberSet.has('ctor_' + cName)) {
+            if (data.bareStatements.length > 0 && !Array.from(memberSet.keys()).some(k => k.startsWith(`ctor_${cName}_`))) {
                 const stmtCode = data.bareStatements.join('\n');
                 bodyCode += `    public ${cName}() {\n${this.prefixLines(stmtCode, '        ')}\n    }\n`;
             }
 
-            cleanClasses.push(`class ${cName} {\n${bodyCode}}`);
+            cleanClasses.push(`class ${cName}${data.superClause || ''} {\n${bodyCode}}`);
         }
 
         // Deduplicate static methods by method name, discarding stubs that match class names

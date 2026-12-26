@@ -41,7 +41,7 @@ javaGenerator.forBlock['essentials_num_arithmetic'] = function (block, generator
         return [`Math.pow(${argument0}, ${argument1})`, Order.FUNCTION_CALL];
     }
     if (opKey === 'FLOOR_DIVIDE' || opKey === '//') {
-        return [`Math.floor((double) (${argument0}) / (${argument1}))`, Order.FUNCTION_CALL];
+        return [`((int) Math.floor((double) (${argument0}) / (${argument1})))`, Order.FUNCTION_CALL];
     }
     if (opKey === 'DIVIDE' || opKey === '/') {
         return [`((double) (${argument0}) / (${argument1}))`, Order.DIVISION];
@@ -187,36 +187,56 @@ javaGenerator.forBlock['math_ops_multi'] = function (block, generator) {
     return [code, Order.FUNCTION_CALL];
 };
 
-// Statistics (sum, mean, median) - using Arrays
+// Statistics (sum, mean, median, min, max) - supports both native arrays and ArrayList collections
 javaGenerator.forBlock['control_math_stats'] = function (block, generator) {
     const mode = block.getFieldValue('OP') || block.getFieldValue('MODE') || 'SUM';
-    const list = generator.valueToCode(block, 'LIST', Order.NONE) || 'new int[]{}';
+    const listTarget = block.getInputTargetBlock?.('LIST');
+    const list = generator.valueToCode(block, 'LIST', Order.NONE) || 'new ArrayList<>()';
+    const trimmedName = list.trim();
+    const inferredType = generator.javaTypeInfo_?.varTypes?.get(trimmedName) || '';
+    const isNativeArray =
+        /^(?:int|double|float|long)\[\]$/.test(inferredType) ||
+        /^new\s+(?:int|double|float|long)\[/.test(trimmedName) ||
+        listTarget?.type === 'java_array_create';
 
-    generator.addImport('java.util.Arrays');
-    generator.addImport('java.util.stream.IntStream');
+    if (isNativeArray) {
+        generator.addImport('java.util.Arrays');
+        generator.addImport('java.util.stream.IntStream');
+        switch (mode) {
+            case 'SUM':
+                return [`Arrays.stream(${list}).sum()`, Order.FUNCTION_CALL];
+            case 'MEAN':
+            case 'AVERAGE':
+                return [`Arrays.stream(${list}).average().orElse(0.0)`, Order.FUNCTION_CALL];
+            case 'MIN':
+                return [`Arrays.stream(${list}).min().orElse(0)`, Order.FUNCTION_CALL];
+            case 'MAX':
+                return [`Arrays.stream(${list}).max().orElse(0)`, Order.FUNCTION_CALL];
+            case 'MEDIAN':
+                return [`IntStream.of(Arrays.stream(${list}).sorted().toArray()).skip(Arrays.stream(${list}).count() / 2).findFirst().orElse(0)`, Order.FUNCTION_CALL];
+            default:
+                return [`Arrays.stream(${list}).sum()`, Order.FUNCTION_CALL];
+        }
+    }
 
-    let code;
+    const intStream = `(${list}).stream().mapToInt(v -> ((Number) v).intValue())`;
+    const dblStream = `(${list}).stream().mapToDouble(v -> ((Number) v).doubleValue())`;
+
     switch (mode) {
         case 'SUM':
-            code = `Arrays.stream(${list}).sum()`;
-            break;
+            return [`${intStream}.sum()`, Order.FUNCTION_CALL];
         case 'MEAN':
         case 'AVERAGE':
-            code = `Arrays.stream(${list}).average().orElse(0.0)`;
-            break;
+            return [`${dblStream}.average().orElse(0.0)`, Order.FUNCTION_CALL];
         case 'MIN':
-            code = `Arrays.stream(${list}).min().orElse(0)`;
-            break;
+            return [`${intStream}.min().orElse(0)`, Order.FUNCTION_CALL];
         case 'MAX':
-            code = `Arrays.stream(${list}).max().orElse(0)`;
-            break;
+            return [`${intStream}.max().orElse(0)`, Order.FUNCTION_CALL];
         case 'MEDIAN':
-            code = `IntStream.of(Arrays.stream(${list}).sorted().toArray()).skip(Arrays.stream(${list}).count() / 2).findFirst().orElse(0)`;
-            break;
+            return [`${intStream}.sorted().skip((${list}).size() / 2).findFirst().orElse(0)`, Order.FUNCTION_CALL];
         default:
-            code = `Arrays.stream(${list}).sum()`;
+            return [`${intStream}.sum()`, Order.FUNCTION_CALL];
     }
-    return [code, Order.FUNCTION_CALL];
 };
 
 // Decimal creation (BigDecimal)

@@ -7,11 +7,14 @@ function formatClassBody(className, rawBody, generator) {
     const lines = rawBody.split('\n');
     const memberDeclarations = [];
     const bareStatements = [];
+    let braceDepth = 0;
 
     for (const line of lines) {
         const trimmed = line.trim();
         if (!trimmed) continue;
-        if (
+        if (braceDepth > 0) {
+            memberDeclarations.push(line);
+        } else if (
             /^(?:public|private|protected|static|final|abstract|\s)*(?:class|interface|enum|[\w<>\[\]]+\s+[a-zA-Z_]\w*\s*[\(=;])/.test(trimmed) ||
             trimmed.startsWith('}') ||
             trimmed.startsWith('{')
@@ -20,6 +23,8 @@ function formatClassBody(className, rawBody, generator) {
         } else {
             bareStatements.push(line);
         }
+        braceDepth += (trimmed.match(/\{/g) || []).length - (trimmed.match(/\}/g) || []).length;
+        if (braceDepth < 0) braceDepth = 0;
     }
 
     let result = '';
@@ -69,22 +74,40 @@ javaGenerator.forBlock['java_field_define'] = function (block, generator) {
     const type = block.getFieldValue('TYPE') || 'int';
     const name = block.getFieldValue('NAME') || 'myField';
     const valInput = block.getInput('VALUE') ? 'VALUE' : (block.getInput('VAL') ? 'VAL' : null);
-    const value = valInput ? (generator.valueToCode(block, valInput, Order.ASSIGNMENT) || '0') : '0';
+    const connected = valInput ? block.getInput(valInput)?.connection?.targetBlock?.() : null;
+    const defaultVal =
+        type === 'String' ? '""' : type === 'boolean' ? 'false' : type === 'double' ? '0.0' : type === 'Object' ? 'null' : '0';
+    const value = connected ? (generator.valueToCode(block, valInput, Order.ASSIGNMENT) || defaultVal) : defaultVal;
     return `${access}${staticPrefix} ${type} ${name} = ${value};\n`;
 };
+
+function unwrapJavaArgsList(raw) {
+    const trimmed = String(raw || '').trim();
+    if (!trimmed) return '';
+    const asListMatch = trimmed.match(/^new ArrayList<[^>]*>\(Arrays\.asList\(([\s\S]*)\)\)$/);
+    if (asListMatch) return asListMatch[1].trim();
+    const listOfMatch = trimmed.match(/^List\.of\(([\s\S]*)\)$/);
+    if (listOfMatch) return listOfMatch[1].trim();
+    return trimmed;
+}
 
 // Dedicated Java object instantiation: new MyClass(args)
 javaGenerator.forBlock['java_instantiate'] = function (block, generator) {
     const className = block.getFieldValue('CLASS') || 'MyClass';
     const argsInput = block.getInput('ARGS') ? 'ARGS' : (block.getInput('ARG') ? 'ARG' : null);
-    const args = argsInput ? (generator.valueToCode(block, argsInput, Order.NONE) || '') : '';
+    const rawArgs = argsInput ? (generator.valueToCode(block, argsInput, Order.NONE) || '') : '';
+    const args = unwrapJavaArgsList(rawArgs);
     return [`new ${className}(${args})`, Order.FUNCTION_CALL];
 };
 
 // Class definition (generic)
 javaGenerator.forBlock['oop_class'] = function (block, generator) {
     const className = block.getFieldValue('NAME') || 'MyClass';
-    const superClass = block.getFieldValue('EXTENDS');
+    let superClass = block.getFieldValue('EXTENDS') || '';
+    if (!superClass && block.getInput('BASE')) {
+        const rawBase = generator.valueToCode(block, 'BASE', Order.NONE) || '';
+        superClass = rawBase.replace(/^["']|["']$/g, '').trim();
+    }
     const body = getStatement(generator, block, 'MEMBERS', 'STACK', 'BODY', 'DO');
     const formattedBody = formatClassBody(className, body, generator);
 
@@ -96,17 +119,60 @@ javaGenerator.forBlock['oop_class'] = function (block, generator) {
     return code;
 };
 
+function resolveClassFieldTypes(block) {
+    const map = new Map();
+    const owner = block?.getSurroundParent?.();
+    if (!owner) return map;
+    const stack = [owner];
+    const seen = new Set();
+    while (stack.length) {
+        const cur = stack.pop();
+        if (!cur || seen.has(cur.id)) continue;
+        seen.add(cur.id);
+        if (cur.type === 'java_field_define') {
+            const fName = cur.getFieldValue?.('NAME');
+            const fType = cur.getFieldValue?.('TYPE');
+            if (fName && fType) map.set(fName, fType);
+        }
+        if (cur.type === 'oop_self_set_attribute') {
+            const attrName = cur.getFieldValue?.('ATTR');
+            const valBlk = cur.getInputTargetBlock?.('VALUE');
+            if (attrName && valBlk?.type === 'variables_get') {
+                const vName = valBlk.getField?.('VAR')?.getText?.() || valBlk.getFieldValue?.('VAR');
+                if (vName && map.has(attrName)) {
+                    map.set(vName, map.get(attrName));
+                }
+            }
+        }
+        for (const inp of cur.inputList || []) {
+            const child = inp.connection?.targetBlock?.();
+            if (child) stack.push(child);
+        }
+        const nxt = cur.getNextBlock?.();
+        if (nxt) stack.push(nxt);
+    }
+    return map;
+}
+
 function getParams(block, generator) {
+    const fieldTypes = resolveClassFieldTypes(block);
     const args = [];
     let i = 0;
     while (block.getFieldValue('P' + i) || block.getFieldValue('ARG' + i)) {
         const val = block.getFieldValue('P' + i) || block.getFieldValue('ARG' + i);
-        if (val) args.push('var ' + generator.nameDB_.getName(val, 'VARIABLE'));
+        if (val) {
+            const clean = generator.nameDB_.getName(val, 'VARIABLE');
+            const fType = fieldTypes.get(val) || fieldTypes.get(clean) || 'Object';
+            args.push(`${fType} ${clean}`);
+        }
         i++;
     }
     if (args.length === 0 && block.arguments_ && Array.isArray(block.arguments_)) {
         for (let j = 0; j < block.arguments_.length; j++) {
-            args.push('var ' + generator.nameDB_.getName(block.arguments_[j], 'VARIABLE'));
+            const raw = block.arguments_[j];
+            const clean = generator.nameDB_.getName(raw, 'VARIABLE');
+            const fType = fieldTypes.get(raw) || fieldTypes.get(clean) || 'Object';
+            args.push(`${fType} ${clean}`);
         }
     }
     return args;
@@ -114,7 +180,8 @@ function getParams(block, generator) {
 
 // Constructor
 javaGenerator.forBlock['oop_constructor'] = function (block, generator) {
-    const className = block.getFieldValue('CLASS') || 'MyClass';
+    const parentName = block.getSurroundParent?.()?.getFieldValue?.('NAME');
+    const className = block.getFieldValue('CLASS') || parentName || 'MyClass';
     const args = getParams(block, generator);
     const body = getStatement(generator, block, 'STACK', 'BODY', 'DO', 'MEMBERS');
     const code = `    public ${className}(${args.join(', ')}) {\n${generator.prefixLines(body, '    ')}    }\n`;
@@ -126,7 +193,26 @@ javaGenerator.forBlock['oop_method'] = function (block, generator) {
     const methodName = block.getFieldValue('NAME') || 'myMethod';
     const args = getParams(block, generator);
     const body = getStatement(generator, block, 'STACK', 'BODY', 'DO', 'MEMBERS');
-    const returnType = block.hasReturn_ ? 'Object' : 'void';
+    let returnType = block.getFieldValue('RETURN_TYPE') || '';
+    if (!returnType) {
+        const retMatch = body.match(/\breturn\s+([^;]+);/);
+        if (!retMatch) {
+            returnType = block.hasReturn_ ? 'Object' : 'void';
+        } else {
+            const retExpr = retMatch[1].trim();
+            if (/^"/.test(retExpr) || /\+\s*"|"[^"]*"\s*\+/.test(retExpr) || /String\.valueOf/.test(retExpr)) {
+                returnType = 'String';
+            } else if (/^(?:true|false)$/.test(retExpr)) {
+                returnType = 'boolean';
+            } else if (/[*\/.]|\b(?:Math\.|width|height|gpa|area|radius)\b/.test(retExpr) || /\b(?:area|perimeter)\b/.test(methodName)) {
+                returnType = 'double';
+            } else if (/[+-]/.test(retExpr)) {
+                returnType = 'int';
+            } else {
+                returnType = 'Object';
+            }
+        }
+    }
 
     const code = `    public ${returnType} ${methodName}(${args.join(', ')}) {\n${generator.prefixLines(body, '    ')}    }\n`;
     return code;

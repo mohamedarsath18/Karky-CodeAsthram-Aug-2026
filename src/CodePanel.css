@@ -5,9 +5,9 @@
   position: absolute;
   top: 76px;
   right: 16px;
-  width: var(--panel-width, 488px);
+  width: var(--panel-width, 452px);
   min-width: 310px;
-  max-width: calc(100vw - 260px);
+  max-width: min(780px, calc(100vw - 260px));
   background: var(--glass-surface-strong, rgba(24, 32, 48, 0.985));
   border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.14));
   border-radius: 16px;

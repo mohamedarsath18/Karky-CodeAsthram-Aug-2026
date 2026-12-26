@@ -659,12 +659,94 @@ const JS_TASK_SCHEDULER_XML = `<xml xmlns="https://developers.google.com/blockly
 </xml>`;
 
 const JS_MATRIX_TRANSFORM_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="js_var_const" x="30" y="30">
+  <block type="variables_set" x="30" y="30">
     <field name="VAR">matrix</field>
-    <value name="VALUE"><block type="js_array_create"><field name="ITEMS">[1, 2], [3, 4]</field></block></value>
+    <value name="VALUE">
+      <block type="lists_create_with">
+        <mutation items="2"></mutation>
+        <value name="ADD0">
+          <block type="lists_create_with">
+            <mutation items="2"></mutation>
+            <value name="ADD0"><block type="math_number"><field name="NUM">1</field></block></value>
+            <value name="ADD1"><block type="math_number"><field name="NUM">2</field></block></value>
+          </block>
+        </value>
+        <value name="ADD1">
+          <block type="lists_create_with">
+            <mutation items="2"></mutation>
+            <value name="ADD0"><block type="math_number"><field name="NUM">3</field></block></value>
+            <value name="ADD1"><block type="math_number"><field name="NUM">4</field></block></value>
+          </block>
+        </value>
+      </block>
+    </value>
     <next>
-      <block type="js_console_log">
-        <value name="TEXT"><block type="variables_get"><field name="VAR">matrix</field></block></value>
+      <block type="variables_set">
+        <field name="VAR">transformed</field>
+        <value name="VALUE">
+          <block type="lists_create_with">
+            <mutation items="0"></mutation>
+          </block>
+        </value>
+        <next>
+          <block type="controls_for">
+            <field name="VAR">r</field>
+            <value name="FROM"><block type="math_number"><field name="NUM">0</field></block></value>
+            <value name="TO"><block type="math_number"><field name="NUM">1</field></block></value>
+            <value name="BY"><block type="math_number"><field name="NUM">1</field></block></value>
+            <statement name="DO">
+              <block type="variables_set">
+                <field name="VAR">newRow</field>
+                <value name="VALUE">
+                  <block type="java_arraylist_create">
+                    <field name="TYPE">Integer</field>
+                  </block>
+                </value>
+                <next>
+                  <block type="controls_for">
+                    <field name="VAR">c</field>
+                    <value name="FROM"><block type="math_number"><field name="NUM">0</field></block></value>
+                    <value name="TO"><block type="math_number"><field name="NUM">1</field></block></value>
+                    <value name="BY"><block type="math_number"><field name="NUM">1</field></block></value>
+                    <statement name="DO">
+                      <block type="java_arraylist_add">
+                        <value name="LIST"><block type="variables_get"><field name="VAR">newRow</field></block></value>
+                        <value name="ITEM">
+                          <block type="math_arithmetic">
+                            <field name="OP">MULTIPLY</field>
+                            <value name="A">
+                              <block type="essentials_list_get">
+                                <value name="LIST">
+                                  <block type="essentials_list_get">
+                                    <value name="LIST"><block type="variables_get"><field name="VAR">matrix</field></block></value>
+                                    <value name="INDEX"><block type="variables_get"><field name="VAR">r</field></block></value>
+                                  </block>
+                                </value>
+                                <value name="INDEX"><block type="variables_get"><field name="VAR">c</field></block></value>
+                              </block>
+                            </value>
+                            <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="java_arraylist_add">
+                        <value name="LIST"><block type="variables_get"><field name="VAR">transformed</field></block></value>
+                        <value name="ITEM"><block type="variables_get"><field name="VAR">newRow</field></block></value>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </statement>
+            <next>
+              <block type="text_print">
+                <value name="TEXT"><block type="variables_get"><field name="VAR">transformed</field></block></value>
+              </block>
+            </next>
+          </block>
+        </next>
       </block>
     </next>
   </block>
@@ -820,15 +902,49 @@ const JAVA_LEAP_YEAR_CHECKER_XML = `<xml xmlns="https://developers.google.com/bl
       <block type="controls_if">
         <mutation else="1"></mutation>
         <value name="IF0">
-          <block type="logic_compare">
-            <field name="OP">EQ</field>
+          <block type="logic_operation">
+            <field name="OP">OR</field>
             <value name="A">
-              <block type="math_modulo">
-                <value name="DIVIDEND"><block type="variables_get"><field name="VAR">year</field></block></value>
-                <value name="DIVISOR"><block type="math_number"><field name="NUM">4</field></block></value>
+              <block type="logic_operation">
+                <field name="OP">AND</field>
+                <value name="A">
+                  <block type="logic_compare">
+                    <field name="OP">EQ</field>
+                    <value name="A">
+                      <block type="math_modulo">
+                        <value name="DIVIDEND"><block type="variables_get"><field name="VAR">year</field></block></value>
+                        <value name="DIVISOR"><block type="math_number"><field name="NUM">4</field></block></value>
+                      </block>
+                    </value>
+                    <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="logic_compare">
+                    <field name="OP">NEQ</field>
+                    <value name="A">
+                      <block type="math_modulo">
+                        <value name="DIVIDEND"><block type="variables_get"><field name="VAR">year</field></block></value>
+                        <value name="DIVISOR"><block type="math_number"><field name="NUM">100</field></block></value>
+                      </block>
+                    </value>
+                    <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+                  </block>
+                </value>
               </block>
             </value>
-            <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+            <value name="B">
+              <block type="logic_compare">
+                <field name="OP">EQ</field>
+                <value name="A">
+                  <block type="math_modulo">
+                    <value name="DIVIDEND"><block type="variables_get"><field name="VAR">year</field></block></value>
+                    <value name="DIVISOR"><block type="math_number"><field name="NUM">400</field></block></value>
+                  </block>
+                </value>
+                <value name="B"><block type="math_number"><field name="NUM">0</field></block></value>
+              </block>
+            </value>
           </block>
         </value>
         <statement name="DO0">
@@ -919,21 +1035,80 @@ const JAVA_VOWEL_COUNTER_XML = `<xml xmlns="https://developers.google.com/blockl
     <field name="VAR">ch</field>
     <value name="VALUE"><block type="text"><field name="TEXT">E</field></block></value>
     <next>
-      <block type="controls_if">
-        <mutation else="1"></mutation>
-        <value name="IF0">
-          <block type="logic_operation">
-            <field name="OP">OR</field>
-            <value name="A"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">ch</field></block></value><value name="B"><block type="text"><field name="TEXT">A</field></block></value></block></value>
-            <value name="B"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">ch</field></block></value><value name="B"><block type="text"><field name="TEXT">E</field></block></value></block></value>
+      <block type="variables_set">
+        <field name="VAR">normalized</field>
+        <value name="VALUE">
+          <block type="text_transform">
+            <field name="OPERATION">LOWERCASE</field>
+            <value name="TEXT"><block type="variables_get"><field name="VAR">ch</field></block></value>
           </block>
         </value>
-        <statement name="DO0">
-          <block type="text_print"><value name="TEXT"><block type="text"><field name="TEXT">Vowel</field></block></value></block>
-        </statement>
-        <statement name="ELSE">
-          <block type="text_print"><value name="TEXT"><block type="text"><field name="TEXT">Consonant</field></block></value></block>
-        </statement>
+        <next>
+          <block type="controls_if">
+            <mutation elseif="1" else="1"></mutation>
+            <value name="IF0">
+              <block type="logic_negate">
+                <value name="BOOL">
+                  <block type="logic_operation">
+                    <field name="OP">AND</field>
+                    <value name="A">
+                      <block type="logic_compare">
+                        <field name="OP">EQ</field>
+                        <value name="A">
+                          <block type="text_length">
+                            <value name="VALUE"><block type="variables_get"><field name="VAR">normalized</field></block></value>
+                          </block>
+                        </value>
+                        <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+                      </block>
+                    </value>
+                    <value name="B">
+                      <block type="text_search">
+                        <field name="OPERATION">CONTAINS</field>
+                        <value name="HAYSTACK"><block type="text"><field name="TEXT">abcdefghijklmnopqrstuvwxyz</field></block></value>
+                        <value name="NEEDLE"><block type="variables_get"><field name="VAR">normalized</field></block></value>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO0">
+              <block type="text_print"><value name="TEXT"><block type="text"><field name="TEXT">Invalid input: enter a single English letter</field></block></value></block>
+            </statement>
+            <value name="IF1">
+              <block type="logic_operation">
+                <field name="OP">OR</field>
+                <value name="A">
+                  <block type="logic_operation">
+                    <field name="OP">OR</field>
+                    <value name="A"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">normalized</field></block></value><value name="B"><block type="text"><field name="TEXT">a</field></block></value></block></value>
+                    <value name="B"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">normalized</field></block></value><value name="B"><block type="text"><field name="TEXT">e</field></block></value></block></value>
+                  </block>
+                </value>
+                <value name="B">
+                  <block type="logic_operation">
+                    <field name="OP">OR</field>
+                    <value name="A"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">normalized</field></block></value><value name="B"><block type="text"><field name="TEXT">i</field></block></value></block></value>
+                    <value name="B">
+                      <block type="logic_operation">
+                        <field name="OP">OR</field>
+                        <value name="A"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">normalized</field></block></value><value name="B"><block type="text"><field name="TEXT">o</field></block></value></block></value>
+                        <value name="B"><block type="logic_compare"><field name="OP">EQ</field><value name="A"><block type="variables_get"><field name="VAR">normalized</field></block></value><value name="B"><block type="text"><field name="TEXT">u</field></block></value></block></value>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <statement name="DO1">
+              <block type="text_print"><value name="TEXT"><block type="text"><field name="TEXT">Vowel</field></block></value></block>
+            </statement>
+            <statement name="ELSE">
+              <block type="text_print"><value name="TEXT"><block type="text"><field name="TEXT">Consonant</field></block></value></block>
+            </statement>
+          </block>
+        </next>
       </block>
     </next>
   </block>
@@ -1059,13 +1234,111 @@ const JAVA_HASHMAP_PHONEBOOK_XML = `<xml xmlns="https://developers.google.com/bl
             <value name="KEY"><block type="text"><field name="TEXT">Bob</field></block></value>
             <value name="VALUE"><block type="text"><field name="TEXT">+1-555-0248</field></block></value>
             <next>
-              <block type="text_print">
-                <value name="TEXT">
-                  <block type="java_hashmap_get">
-                    <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
-                    <value name="KEY"><block type="text"><field name="TEXT">Alice</field></block></value>
+              <block type="variables_set">
+                <field name="VAR">lookupName</field>
+                <value name="VALUE"><block type="text"><field name="TEXT">Alice</field></block></value>
+                <next>
+                  <block type="controls_if">
+                    <mutation else="1"></mutation>
+                    <value name="IF0">
+                      <block type="essentials_in_check">
+                        <field name="OP">IN</field>
+                        <value name="A"><block type="variables_get"><field name="VAR">lookupName</field></block></value>
+                        <value name="B"><block type="variables_get"><field name="VAR">contacts</field></block></value>
+                      </block>
+                    </value>
+                    <statement name="DO0">
+                      <block type="text_print">
+                        <value name="TEXT">
+                          <block type="text_concat">
+                            <mutation items="3"></mutation>
+                            <value name="ADD0"><block type="variables_get"><field name="VAR">lookupName</field></block></value>
+                            <value name="ADD1"><block type="text"><field name="TEXT"> -> </field></block></value>
+                            <value name="ADD2">
+                              <block type="java_hashmap_get">
+                                <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
+                                <value name="KEY"><block type="variables_get"><field name="VAR">lookupName</field></block></value>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                    <statement name="ELSE">
+                      <block type="text_print">
+                        <value name="TEXT">
+                          <block type="text_concat">
+                            <mutation items="2"></mutation>
+                            <value name="ADD0"><block type="text"><field name="TEXT">Contact not found: </field></block></value>
+                            <value name="ADD1"><block type="variables_get"><field name="VAR">lookupName</field></block></value>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="java_hashmap_put">
+                        <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
+                        <value name="KEY"><block type="text"><field name="TEXT">Alice</field></block></value>
+                        <value name="VALUE"><block type="text"><field name="TEXT">+1-555-0999</field></block></value>
+                        <next>
+                          <block type="text_print">
+                            <value name="TEXT">
+                              <block type="text_concat">
+                                <mutation items="2"></mutation>
+                                <value name="ADD0"><block type="text"><field name="TEXT">Updated Alice -> </field></block></value>
+                                <value name="ADD1">
+                                  <block type="java_hashmap_get">
+                                    <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
+                                    <value name="KEY"><block type="text"><field name="TEXT">Alice</field></block></value>
+                                  </block>
+                                </value>
+                              </block>
+                            </value>
+                            <next>
+                              <block type="variables_set">
+                                <field name="VAR">missingName</field>
+                                <value name="VALUE"><block type="text"><field name="TEXT">Charlie</field></block></value>
+                                <next>
+                                  <block type="controls_if">
+                                    <mutation else="1"></mutation>
+                                    <value name="IF0">
+                                      <block type="essentials_in_check">
+                                        <field name="OP">IN</field>
+                                        <value name="A"><block type="variables_get"><field name="VAR">missingName</field></block></value>
+                                        <value name="B"><block type="variables_get"><field name="VAR">contacts</field></block></value>
+                                      </block>
+                                    </value>
+                                    <statement name="DO0">
+                                      <block type="text_print">
+                                        <value name="TEXT">
+                                          <block type="java_hashmap_get">
+                                            <value name="MAP"><block type="variables_get"><field name="VAR">contacts</field></block></value>
+                                            <value name="KEY"><block type="variables_get"><field name="VAR">missingName</field></block></value>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                    <statement name="ELSE">
+                                      <block type="text_print">
+                                        <value name="TEXT">
+                                          <block type="text_concat">
+                                            <mutation items="2"></mutation>
+                                            <value name="ADD0"><block type="text"><field name="TEXT">Contact not found: </field></block></value>
+                                            <value name="ADD1"><block type="variables_get"><field name="VAR">missingName</field></block></value>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
                   </block>
-                </value>
+                </next>
               </block>
             </next>
           </block>
@@ -1092,8 +1365,35 @@ const JAVA_HASHSET_UNIQUE_XML = `<xml xmlns="https://developers.google.com/block
             <value name="SET"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
             <value name="ITEM"><block type="text"><field name="TEXT">user_102</field></block></value>
             <next>
-              <block type="text_print">
-                <value name="TEXT"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
+              <block type="java_hashset_add">
+                <value name="SET"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
+                <value name="ITEM"><block type="text"><field name="TEXT">user_101</field></block></value>
+                <next>
+                  <block type="java_hashset_add">
+                    <value name="SET"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
+                    <value name="ITEM"><block type="text"><field name="TEXT">user_103</field></block></value>
+                    <next>
+                      <block type="text_print">
+                        <value name="TEXT">
+                          <block type="text_concat">
+                            <mutation items="2"></mutation>
+                            <value name="ADD0"><block type="text"><field name="TEXT">Unique visitors: </field></block></value>
+                            <value name="ADD1">
+                              <block type="lists_length">
+                                <value name="VALUE"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="text_print">
+                            <value name="TEXT"><block type="variables_get"><field name="VAR">uniqueVisitors</field></block></value>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
               </block>
             </next>
           </block>
@@ -1119,11 +1419,65 @@ const JAVA_ARRAY_STATS_XML = `<xml xmlns="https://developers.google.com/blockly/
     <next>
       <block type="text_print">
         <value name="TEXT">
-          <block type="control_math_stats">
-            <field name="MODE">SUM</field>
-            <value name="LIST"><block type="variables_get"><field name="VAR">numbers</field></block></value>
+          <block type="text_concat">
+            <mutation items="2"></mutation>
+            <value name="ADD0"><block type="text"><field name="TEXT">Sum: </field></block></value>
+            <value name="ADD1">
+              <block type="control_math_stats">
+                <field name="OP">SUM</field>
+                <value name="LIST"><block type="variables_get"><field name="VAR">numbers</field></block></value>
+              </block>
+            </value>
           </block>
         </value>
+        <next>
+          <block type="text_print">
+            <value name="TEXT">
+              <block type="text_concat">
+                <mutation items="2"></mutation>
+                <value name="ADD0"><block type="text"><field name="TEXT">Average: </field></block></value>
+                <value name="ADD1">
+                  <block type="control_math_stats">
+                    <field name="OP">MEAN</field>
+                    <value name="LIST"><block type="variables_get"><field name="VAR">numbers</field></block></value>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <next>
+              <block type="text_print">
+                <value name="TEXT">
+                  <block type="text_concat">
+                    <mutation items="2"></mutation>
+                    <value name="ADD0"><block type="text"><field name="TEXT">Min: </field></block></value>
+                    <value name="ADD1">
+                      <block type="control_math_stats">
+                        <field name="OP">MIN</field>
+                        <value name="LIST"><block type="variables_get"><field name="VAR">numbers</field></block></value>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <next>
+                  <block type="text_print">
+                    <value name="TEXT">
+                      <block type="text_concat">
+                        <mutation items="2"></mutation>
+                        <value name="ADD0"><block type="text"><field name="TEXT">Max: </field></block></value>
+                        <value name="ADD1">
+                          <block type="control_math_stats">
+                            <field name="OP">MAX</field>
+                            <value name="LIST"><block type="variables_get"><field name="VAR">numbers</field></block></value>
+                          </block>
+                        </value>
+                      </block>
+                    </value>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
       </block>
     </next>
   </block>
@@ -1192,27 +1546,111 @@ const JAVA_FIBONACCI_LOOP_XML = `<xml xmlns="https://developers.google.com/block
 </xml>`;
 
 const JAVA_OOP_STUDENT_RECORD_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="java_class_define" x="30" y="30">
+  <block type="oop_class" x="30" y="30">
     <field name="NAME">Student</field>
     <statement name="BODY">
       <block type="java_field_define">
-        <field name="NAME">studentName</field>
+        <field name="ACCESS">private</field>
+        <field name="STATIC"></field>
         <field name="TYPE">String</field>
+        <field name="NAME">studentName</field>
         <next>
           <block type="java_field_define">
-            <field name="NAME">gpa</field>
+            <field name="ACCESS">private</field>
+            <field name="STATIC"></field>
             <field name="TYPE">double</field>
+            <field name="NAME">gpa</field>
+            <next>
+              <block type="oop_constructor">
+                <mutation params="2"></mutation>
+                <field name="P0">nameInput</field>
+                <field name="P1">gpaInput</field>
+                <statement name="DO">
+                  <block type="oop_self_set_attribute">
+                    <field name="ATTR">studentName</field>
+                    <value name="VALUE"><block type="variables_get"><field name="VAR">nameInput</field></block></value>
+                    <next>
+                      <block type="oop_self_set_attribute">
+                        <field name="ATTR">gpa</field>
+                        <value name="VALUE"><block type="variables_get"><field name="VAR">gpaInput</field></block></value>
+                      </block>
+                    </next>
+                  </block>
+                </statement>
+                <next>
+                  <block type="oop_method">
+                    <field name="NAME">getSummary</field>
+                    <mutation params="0"></mutation>
+                    <statement name="DO">
+                      <block type="control_return">
+                        <value name="VALUE">
+                          <block type="text_concat">
+                            <mutation items="3"></mutation>
+                            <value name="ADD0"><block type="oop_self_get_attribute"><field name="ATTR">studentName</field></block></value>
+                            <value name="ADD1"><block type="text"><field name="TEXT"> - GPA </field></block></value>
+                            <value name="ADD2"><block type="oop_self_get_attribute"><field name="ATTR">gpa</field></block></value>
+                          </block>
+                        </value>
+                      </block>
+                    </statement>
+                  </block>
+                </next>
+              </block>
+            </next>
           </block>
         </next>
       </block>
     </statement>
     <next>
       <block type="variables_set">
-        <field name="VAR">recordSummary</field>
-        <value name="VALUE"><block type="text"><field name="TEXT">Ada Lovelace — GPA 3.9</field></block></value>
+        <field name="VAR">student1</field>
+        <value name="VALUE">
+          <block type="java_instantiate">
+            <field name="CLASS">Student</field>
+            <value name="ARGS">
+              <block type="lists_create_with">
+                <mutation items="2"></mutation>
+                <value name="ADD0"><block type="text"><field name="TEXT">Ada Lovelace</field></block></value>
+                <value name="ADD1"><block type="math_number"><field name="NUM">3.9</field></block></value>
+              </block>
+            </value>
+          </block>
+        </value>
         <next>
-          <block type="text_print">
-            <value name="TEXT"><block type="variables_get"><field name="VAR">recordSummary</field></block></value>
+          <block type="variables_set">
+            <field name="VAR">student2</field>
+            <value name="VALUE">
+              <block type="java_instantiate">
+                <field name="CLASS">Student</field>
+                <value name="ARGS">
+                  <block type="lists_create_with">
+                    <mutation items="2"></mutation>
+                    <value name="ADD0"><block type="text"><field name="TEXT">Alan Turing</field></block></value>
+                    <value name="ADD1"><block type="math_number"><field name="NUM">3.95</field></block></value>
+                  </block>
+                </value>
+              </block>
+            </value>
+            <next>
+              <block type="text_print">
+                <value name="TEXT">
+                  <block type="oop_object_call_method">
+                    <field name="METHOD">getSummary</field>
+                    <value name="OBJECT"><block type="variables_get"><field name="VAR">student1</field></block></value>
+                  </block>
+                </value>
+                <next>
+                  <block type="text_print">
+                    <value name="TEXT">
+                      <block type="oop_object_call_method">
+                        <field name="METHOD">getSummary</field>
+                        <value name="OBJECT"><block type="variables_get"><field name="VAR">student2</field></block></value>
+                      </block>
+                    </value>
+                  </block>
+                </next>
+              </block>
+            </next>
           </block>
         </next>
       </block>
@@ -1221,20 +1659,186 @@ const JAVA_OOP_STUDENT_RECORD_XML = `<xml xmlns="https://developers.google.com/b
 </xml>`;
 
 const JAVA_SHAPE_POLYMORPHISM_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
-  <block type="java_class_define" x="30" y="30">
-    <field name="NAME">Rectangle</field>
+  <block type="oop_class" x="30" y="30">
+    <field name="NAME">Shape</field>
     <statement name="BODY">
-      <block type="java_field_define">
-        <field name="NAME">width</field>
-        <field name="TYPE">double</field>
-        <next>
+      <block type="oop_method">
+        <field name="NAME">area</field>
+        <mutation params="0"></mutation>
+        <statement name="DO">
+          <block type="control_return">
+            <value name="VALUE"><block type="math_number"><field name="NUM">0.0</field></block></value>
+          </block>
+        </statement>
+      </block>
+    </statement>
+    <next>
+      <block type="oop_class">
+        <field name="NAME">Rectangle</field>
+        <value name="BASE"><block type="text"><field name="TEXT">Shape</field></block></value>
+        <statement name="BODY">
           <block type="java_field_define">
-            <field name="NAME">height</field>
+            <field name="ACCESS">private</field>
+            <field name="STATIC"></field>
             <field name="TYPE">double</field>
+            <field name="NAME">width</field>
+            <next>
+              <block type="java_field_define">
+                <field name="ACCESS">private</field>
+                <field name="STATIC"></field>
+                <field name="TYPE">double</field>
+                <field name="NAME">height</field>
+                <next>
+                  <block type="oop_constructor">
+                    <mutation params="2"></mutation>
+                    <field name="P0">w</field>
+                    <field name="P1">h</field>
+                    <statement name="DO">
+                      <block type="oop_self_set_attribute">
+                        <field name="ATTR">width</field>
+                        <value name="VALUE"><block type="variables_get"><field name="VAR">w</field></block></value>
+                        <next>
+                          <block type="oop_self_set_attribute">
+                            <field name="ATTR">height</field>
+                            <value name="VALUE"><block type="variables_get"><field name="VAR">h</field></block></value>
+                          </block>
+                        </next>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="oop_method">
+                        <field name="NAME">area</field>
+                        <mutation params="0"></mutation>
+                        <statement name="DO">
+                          <block type="control_return">
+                            <value name="VALUE">
+                              <block type="math_arithmetic">
+                                <field name="OP">MULTIPLY</field>
+                                <value name="A"><block type="oop_self_get_attribute"><field name="ATTR">width</field></block></value>
+                                <value name="B"><block type="oop_self_get_attribute"><field name="ATTR">height</field></block></value>
+                              </block>
+                            </value>
+                          </block>
+                        </statement>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </statement>
+        <next>
+          <block type="oop_class">
+            <field name="NAME">Circle</field>
+            <value name="BASE"><block type="text"><field name="TEXT">Shape</field></block></value>
+            <statement name="BODY">
+              <block type="java_field_define">
+                <field name="ACCESS">private</field>
+                <field name="STATIC"></field>
+                <field name="TYPE">double</field>
+                <field name="NAME">radius</field>
+                <next>
+                  <block type="oop_constructor">
+                    <mutation params="1"></mutation>
+                    <field name="P0">r</field>
+                    <statement name="DO">
+                      <block type="oop_self_set_attribute">
+                        <field name="ATTR">radius</field>
+                        <value name="VALUE"><block type="variables_get"><field name="VAR">r</field></block></value>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="oop_method">
+                        <field name="NAME">area</field>
+                        <mutation params="0"></mutation>
+                        <statement name="DO">
+                          <block type="control_return">
+                            <value name="VALUE">
+                              <block type="math_arithmetic">
+                                <field name="OP">MULTIPLY</field>
+                                <value name="A"><block type="math_number"><field name="NUM">3.14159</field></block></value>
+                                <value name="B">
+                                  <block type="math_arithmetic">
+                                    <field name="OP">MULTIPLY</field>
+                                    <value name="A"><block type="oop_self_get_attribute"><field name="ATTR">radius</field></block></value>
+                                    <value name="B"><block type="oop_self_get_attribute"><field name="ATTR">radius</field></block></value>
+                                  </block>
+                                </value>
+                              </block>
+                            </value>
+                          </block>
+                        </statement>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </statement>
+            <next>
+              <block type="variables_set">
+                <field name="VAR">rect</field>
+                <value name="VALUE">
+                  <block type="java_instantiate">
+                    <field name="CLASS">Rectangle</field>
+                    <value name="ARGS">
+                      <block type="lists_create_with">
+                        <mutation items="2"></mutation>
+                        <value name="ADD0"><block type="math_number"><field name="NUM">4</field></block></value>
+                        <value name="ADD1"><block type="math_number"><field name="NUM">5</field></block></value>
+                      </block>
+                    </value>
+                  </block>
+                </value>
+                <next>
+                  <block type="variables_set">
+                    <field name="VAR">circle</field>
+                    <value name="VALUE">
+                      <block type="java_instantiate">
+                        <field name="CLASS">Circle</field>
+                        <value name="ARGS"><block type="math_number"><field name="NUM">3</field></block></value>
+                      </block>
+                    </value>
+                    <next>
+                      <block type="text_print">
+                        <value name="TEXT">
+                          <block type="text_concat">
+                            <mutation items="2"></mutation>
+                            <value name="ADD0"><block type="text"><field name="TEXT">Rectangle Area: </field></block></value>
+                            <value name="ADD1">
+                              <block type="oop_object_call_method">
+                                <field name="METHOD">area</field>
+                                <value name="OBJECT"><block type="variables_get"><field name="VAR">rect</field></block></value>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                        <next>
+                          <block type="text_print">
+                            <value name="TEXT">
+                              <block type="text_concat">
+                                <mutation items="2"></mutation>
+                                <value name="ADD0"><block type="text"><field name="TEXT">Circle Area: </field></block></value>
+                                <value name="ADD1">
+                                  <block type="oop_object_call_method">
+                                    <field name="METHOD">area</field>
+                                    <value name="OBJECT"><block type="variables_get"><field name="VAR">circle</field></block></value>
+                                  </block>
+                                </value>
+                              </block>
+                            </value>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
           </block>
         </next>
       </block>
-    </statement>
+    </next>
   </block>
 </xml>`;
 
@@ -1257,10 +1861,76 @@ const JAVA_CUSTOM_STACK_XML = `<xml xmlns="https://developers.google.com/blockly
             <next>
               <block type="text_print">
                 <value name="TEXT">
-                  <block type="java_arraylist_size">
-                    <value name="LIST"><block type="variables_get"><field name="VAR">stack</field></block></value>
+                  <block type="text_concat">
+                    <mutation items="2"></mutation>
+                    <value name="ADD0"><block type="text"><field name="TEXT">Initial size: </field></block></value>
+                    <value name="ADD1">
+                      <block type="java_arraylist_size">
+                        <value name="LIST"><block type="variables_get"><field name="VAR">stack</field></block></value>
+                      </block>
+                    </value>
                   </block>
                 </value>
+                <next>
+                  <block type="controls_for">
+                    <field name="VAR">attempt</field>
+                    <value name="FROM"><block type="math_number"><field name="NUM">1</field></block></value>
+                    <value name="TO"><block type="math_number"><field name="NUM">3</field></block></value>
+                    <value name="BY"><block type="math_number"><field name="NUM">1</field></block></value>
+                    <statement name="DO">
+                      <block type="controls_if">
+                        <mutation else="1"></mutation>
+                        <value name="IF0">
+                          <block type="logic_negate">
+                            <value name="BOOL">
+                              <block type="lists_isEmpty">
+                                <value name="VALUE"><block type="variables_get"><field name="VAR">stack</field></block></value>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                        <statement name="DO0">
+                          <block type="text_print">
+                            <value name="TEXT">
+                              <block type="text_concat">
+                                <mutation items="2"></mutation>
+                                <value name="ADD0"><block type="text"><field name="TEXT">Popped: </field></block></value>
+                                <value name="ADD1">
+                                  <block type="lists_getIndex">
+                                    <mutation statement="false" at="false"></mutation>
+                                    <field name="MODE">GET_REMOVE</field>
+                                    <field name="WHERE">LAST</field>
+                                    <value name="VALUE"><block type="variables_get"><field name="VAR">stack</field></block></value>
+                                  </block>
+                                </value>
+                              </block>
+                            </value>
+                          </block>
+                        </statement>
+                        <statement name="ELSE">
+                          <block type="text_print">
+                            <value name="TEXT"><block type="text"><field name="TEXT">Stack Underflow: stack is empty</field></block></value>
+                          </block>
+                        </statement>
+                      </block>
+                    </statement>
+                    <next>
+                      <block type="text_print">
+                        <value name="TEXT">
+                          <block type="text_concat">
+                            <mutation items="2"></mutation>
+                            <value name="ADD0"><block type="text"><field name="TEXT">Final size: </field></block></value>
+                            <value name="ADD1">
+                              <block type="java_arraylist_size">
+                                <value name="LIST"><block type="variables_get"><field name="VAR">stack</field></block></value>
+                              </block>
+                            </value>
+                          </block>
+                        </value>
+                      </block>
+                    </next>
+                  </block>
+                </next>
               </block>
             </next>
           </block>
@@ -1307,8 +1977,162 @@ const JAVA_BINARY_SEARCH_XML = `<xml xmlns="https://developers.google.com/blockl
       </block>
     </value>
     <next>
-      <block type="text_print">
-        <value name="TEXT"><block type="variables_get"><field name="VAR">sortedArray</field></block></value>
+      <block type="variables_set">
+        <field name="VAR">target</field>
+        <value name="VALUE"><block type="math_number"><field name="NUM">40</field></block></value>
+        <next>
+          <block type="variables_set">
+            <field name="VAR">low</field>
+            <value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
+            <next>
+              <block type="variables_set">
+                <field name="VAR">high</field>
+                <value name="VALUE">
+                  <block type="math_arithmetic">
+                    <field name="OP">MINUS</field>
+                    <value name="A"><block type="lists_length"><value name="VALUE"><block type="variables_get"><field name="VAR">sortedArray</field></block></value></block></value>
+                    <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+                  </block>
+                </value>
+                <next>
+                  <block type="variables_set">
+                    <field name="VAR">foundIndex</field>
+                    <value name="VALUE"><block type="math_number"><field name="NUM">-1</field></block></value>
+                    <next>
+                      <block type="controls_whileUntil">
+                        <field name="MODE">WHILE</field>
+                        <value name="BOOL">
+                          <block type="logic_compare">
+                            <field name="OP">LTE</field>
+                            <value name="A"><block type="variables_get"><field name="VAR">low</field></block></value>
+                            <value name="B"><block type="variables_get"><field name="VAR">high</field></block></value>
+                          </block>
+                        </value>
+                        <statement name="DO">
+                          <block type="variables_set">
+                            <field name="VAR">mid</field>
+                            <value name="VALUE">
+                              <block type="essentials_num_arithmetic">
+                                <field name="OP">FLOOR_DIVIDE</field>
+                                <value name="A">
+                                  <block type="math_arithmetic">
+                                    <field name="OP">ADD</field>
+                                    <value name="A"><block type="variables_get"><field name="VAR">low</field></block></value>
+                                    <value name="B"><block type="variables_get"><field name="VAR">high</field></block></value>
+                                  </block>
+                                </value>
+                                <value name="B"><block type="math_number"><field name="NUM">2</field></block></value>
+                              </block>
+                            </value>
+                            <next>
+                              <block type="variables_set">
+                                <field name="VAR">midVal</field>
+                                <value name="VALUE">
+                                  <block type="essentials_list_get">
+                                    <value name="LIST"><block type="variables_get"><field name="VAR">sortedArray</field></block></value>
+                                    <value name="INDEX"><block type="variables_get"><field name="VAR">mid</field></block></value>
+                                  </block>
+                                </value>
+                                <next>
+                                  <block type="controls_if">
+                                    <mutation elseif="1" else="1"></mutation>
+                                    <value name="IF0">
+                                      <block type="logic_compare">
+                                        <field name="OP">EQ</field>
+                                        <value name="A"><block type="variables_get"><field name="VAR">midVal</field></block></value>
+                                        <value name="B"><block type="variables_get"><field name="VAR">target</field></block></value>
+                                      </block>
+                                    </value>
+                                    <statement name="DO0">
+                                      <block type="variables_set">
+                                        <field name="VAR">foundIndex</field>
+                                        <value name="VALUE"><block type="variables_get"><field name="VAR">mid</field></block></value>
+                                        <next>
+                                          <block type="controls_flow_statements"><field name="FLOW">BREAK</field></block>
+                                        </next>
+                                      </block>
+                                    </statement>
+                                    <value name="IF1">
+                                      <block type="logic_compare">
+                                        <field name="OP">LT</field>
+                                        <value name="A"><block type="variables_get"><field name="VAR">midVal</field></block></value>
+                                        <value name="B"><block type="variables_get"><field name="VAR">target</field></block></value>
+                                      </block>
+                                    </value>
+                                    <statement name="DO1">
+                                      <block type="variables_set">
+                                        <field name="VAR">low</field>
+                                        <value name="VALUE">
+                                          <block type="math_arithmetic">
+                                            <field name="OP">ADD</field>
+                                            <value name="A"><block type="variables_get"><field name="VAR">mid</field></block></value>
+                                            <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                    <statement name="ELSE">
+                                      <block type="variables_set">
+                                        <field name="VAR">high</field>
+                                        <value name="VALUE">
+                                          <block type="math_arithmetic">
+                                            <field name="OP">MINUS</field>
+                                            <value name="A"><block type="variables_get"><field name="VAR">mid</field></block></value>
+                                            <value name="B"><block type="math_number"><field name="NUM">1</field></block></value>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </statement>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </statement>
+                        <next>
+                          <block type="controls_if">
+                            <mutation else="1"></mutation>
+                            <value name="IF0">
+                              <block type="logic_compare">
+                                <field name="OP">NEQ</field>
+                                <value name="A"><block type="variables_get"><field name="VAR">foundIndex</field></block></value>
+                                <value name="B"><block type="math_number"><field name="NUM">-1</field></block></value>
+                              </block>
+                            </value>
+                            <statement name="DO0">
+                              <block type="text_print">
+                                <value name="TEXT">
+                                  <block type="text_concat">
+                                    <mutation items="4"></mutation>
+                                    <value name="ADD0"><block type="text"><field name="TEXT">Found </field></block></value>
+                                    <value name="ADD1"><block type="variables_get"><field name="VAR">target</field></block></value>
+                                    <value name="ADD2"><block type="text"><field name="TEXT"> at index </field></block></value>
+                                    <value name="ADD3"><block type="variables_get"><field name="VAR">foundIndex</field></block></value>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                            <statement name="ELSE">
+                              <block type="text_print">
+                                <value name="TEXT">
+                                  <block type="text_concat">
+                                    <mutation items="2"></mutation>
+                                    <value name="ADD0"><block type="variables_get"><field name="VAR">target</field></block></value>
+                                    <value name="ADD1"><block type="text"><field name="TEXT"> not found</field></block></value>
+                                  </block>
+                                </value>
+                              </block>
+                            </statement>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
       </block>
     </next>
   </block>
@@ -1316,11 +2140,162 @@ const JAVA_BINARY_SEARCH_XML = `<xml xmlns="https://developers.google.com/blockl
 
 const JAVA_MATRIX_MULTIPLICATION_XML = `<xml xmlns="https://developers.google.com/blockly/xml">
   <block type="variables_set" x="30" y="30">
-    <field name="VAR">dim</field>
-    <value name="VALUE"><block type="math_number"><field name="NUM">3</field></block></value>
+    <field name="VAR">matA</field>
+    <value name="VALUE">
+      <block type="lists_create_with">
+        <mutation items="2"></mutation>
+        <value name="ADD0">
+          <block type="lists_create_with">
+            <mutation items="3"></mutation>
+            <value name="ADD0"><block type="math_number"><field name="NUM">1</field></block></value>
+            <value name="ADD1"><block type="math_number"><field name="NUM">2</field></block></value>
+            <value name="ADD2"><block type="math_number"><field name="NUM">3</field></block></value>
+          </block>
+        </value>
+        <value name="ADD1">
+          <block type="lists_create_with">
+            <mutation items="3"></mutation>
+            <value name="ADD0"><block type="math_number"><field name="NUM">4</field></block></value>
+            <value name="ADD1"><block type="math_number"><field name="NUM">5</field></block></value>
+            <value name="ADD2"><block type="math_number"><field name="NUM">6</field></block></value>
+          </block>
+        </value>
+      </block>
+    </value>
     <next>
-      <block type="text_print">
-        <value name="TEXT"><block type="text"><field name="TEXT">3x3 Matrix Initialized</field></block></value>
+      <block type="variables_set">
+        <field name="VAR">matB</field>
+        <value name="VALUE">
+          <block type="lists_create_with">
+            <mutation items="3"></mutation>
+            <value name="ADD0">
+              <block type="lists_create_with">
+                <mutation items="2"></mutation>
+                <value name="ADD0"><block type="math_number"><field name="NUM">7</field></block></value>
+                <value name="ADD1"><block type="math_number"><field name="NUM">8</field></block></value>
+              </block>
+            </value>
+            <value name="ADD1">
+              <block type="lists_create_with">
+                <mutation items="2"></mutation>
+                <value name="ADD0"><block type="math_number"><field name="NUM">9</field></block></value>
+                <value name="ADD1"><block type="math_number"><field name="NUM">10</field></block></value>
+              </block>
+            </value>
+            <value name="ADD2">
+              <block type="lists_create_with">
+                <mutation items="2"></mutation>
+                <value name="ADD0"><block type="math_number"><field name="NUM">11</field></block></value>
+                <value name="ADD1"><block type="math_number"><field name="NUM">12</field></block></value>
+              </block>
+            </value>
+          </block>
+        </value>
+        <next>
+          <block type="variables_set">
+            <field name="VAR">matC</field>
+            <value name="VALUE">
+              <block type="lists_create_with">
+                <mutation items="0"></mutation>
+              </block>
+            </value>
+            <next>
+              <block type="controls_for">
+                <field name="VAR">i</field>
+                <value name="FROM"><block type="math_number"><field name="NUM">0</field></block></value>
+                <value name="TO"><block type="math_number"><field name="NUM">1</field></block></value>
+                <value name="BY"><block type="math_number"><field name="NUM">1</field></block></value>
+                <statement name="DO">
+                  <block type="variables_set">
+                    <field name="VAR">resultRow</field>
+                    <value name="VALUE">
+                      <block type="java_arraylist_create">
+                        <field name="TYPE">Integer</field>
+                      </block>
+                    </value>
+                    <next>
+                      <block type="controls_for">
+                        <field name="VAR">j</field>
+                        <value name="FROM"><block type="math_number"><field name="NUM">0</field></block></value>
+                        <value name="TO"><block type="math_number"><field name="NUM">1</field></block></value>
+                        <value name="BY"><block type="math_number"><field name="NUM">1</field></block></value>
+                        <statement name="DO">
+                          <block type="variables_set">
+                            <field name="VAR">cellSum</field>
+                            <value name="VALUE"><block type="math_number"><field name="NUM">0</field></block></value>
+                            <next>
+                              <block type="controls_for">
+                                <field name="VAR">k</field>
+                                <value name="FROM"><block type="math_number"><field name="NUM">0</field></block></value>
+                                <value name="TO"><block type="math_number"><field name="NUM">2</field></block></value>
+                                <value name="BY"><block type="math_number"><field name="NUM">1</field></block></value>
+                                <statement name="DO">
+                                  <block type="variables_set">
+                                    <field name="VAR">cellSum</field>
+                                    <value name="VALUE">
+                                      <block type="math_arithmetic">
+                                        <field name="OP">ADD</field>
+                                        <value name="A"><block type="variables_get"><field name="VAR">cellSum</field></block></value>
+                                        <value name="B">
+                                          <block type="math_arithmetic">
+                                            <field name="OP">MULTIPLY</field>
+                                            <value name="A">
+                                              <block type="essentials_list_get">
+                                                <value name="LIST">
+                                                  <block type="essentials_list_get">
+                                                    <value name="LIST"><block type="variables_get"><field name="VAR">matA</field></block></value>
+                                                    <value name="INDEX"><block type="variables_get"><field name="VAR">i</field></block></value>
+                                                  </block>
+                                                </value>
+                                                <value name="INDEX"><block type="variables_get"><field name="VAR">k</field></block></value>
+                                              </block>
+                                            </value>
+                                            <value name="B">
+                                              <block type="essentials_list_get">
+                                                <value name="LIST">
+                                                  <block type="essentials_list_get">
+                                                    <value name="LIST"><block type="variables_get"><field name="VAR">matB</field></block></value>
+                                                    <value name="INDEX"><block type="variables_get"><field name="VAR">k</field></block></value>
+                                                  </block>
+                                                </value>
+                                                <value name="INDEX"><block type="variables_get"><field name="VAR">j</field></block></value>
+                                              </block>
+                                            </value>
+                                          </block>
+                                        </value>
+                                      </block>
+                                    </value>
+                                  </block>
+                                </statement>
+                                <next>
+                                  <block type="java_arraylist_add">
+                                    <value name="LIST"><block type="variables_get"><field name="VAR">resultRow</field></block></value>
+                                    <value name="ITEM"><block type="variables_get"><field name="VAR">cellSum</field></block></value>
+                                  </block>
+                                </next>
+                              </block>
+                            </next>
+                          </block>
+                        </statement>
+                        <next>
+                          <block type="java_arraylist_add">
+                            <value name="LIST"><block type="variables_get"><field name="VAR">matC</field></block></value>
+                            <value name="ITEM"><block type="variables_get"><field name="VAR">resultRow</field></block></value>
+                          </block>
+                        </next>
+                      </block>
+                    </next>
+                  </block>
+                </statement>
+                <next>
+                  <block type="text_print">
+                    <value name="TEXT"><block type="variables_get"><field name="VAR">matC</field></block></value>
+                  </block>
+                </next>
+              </block>
+            </next>
+          </block>
+        </next>
       </block>
     </next>
   </block>
@@ -1927,8 +2902,8 @@ export const JAVA_TEMPLATES = [
   },
   {
     id: "java-matrix-multiplication",
-    title: "2D Matrix Dimensions & Storage",
-    description: "Configure multi-dimensional data grids and 2D arrays for spatial data processing.",
+    title: "2D Matrix Multiplication",
+    description: "Multiply a 2x3 matrix and a 3x2 matrix using nested loops and build the resulting 2x2 product grid.",
     difficulty: "Advanced",
     estimatedTime: "18 min",
     workspaceXml: JAVA_MATRIX_MULTIPLICATION_XML,

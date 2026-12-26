@@ -43,13 +43,19 @@ javascriptGenerator.forBlock['oop_class'] = function(block, generator) {
 javascriptGenerator.forBlock['oop_constructor'] = function(block, generator) {
   const gen = generator || javascriptGenerator;
   const params = getParams(block);
-  const body = getStatement(gen, block, 'DO', 'BODY', 'STACK');
+  let body = getStatement(gen, block, 'DO', 'BODY', 'STACK');
   
-  // Check if inside a class or standalone on workspace
-  const parent = block.getParent();
-  const isInsideClass = parent && parent.type === 'oop_class';
+  // Walk surrounding parents so constructors chained after fields remain class members
+  const surround = block.getSurroundParent?.();
+  const parent = block.getParent?.();
+  const owner = surround && surround.type === 'oop_class' ? surround : (parent && parent.type === 'oop_class' ? parent : null);
+  const isInsideClass = Boolean(owner);
   
   if (isInsideClass) {
+    const baseConnected = owner.getInput?.('BASE')?.connection?.targetBlock?.();
+    if (baseConnected && !/\bsuper\s*\(/.test(body)) {
+      body = `  super();\n${body}`;
+    }
     return `constructor(${params.join(', ')}) {\n${body}}\n`;
   }
   // Standalone anchor fallback
@@ -62,8 +68,9 @@ javascriptGenerator.forBlock['oop_method'] = function(block, generator) {
   const params = getParams(block);
   const body = getStatement(gen, block, 'DO', 'BODY', 'STACK');
   
-  const parent = block.getParent();
-  const isInsideClass = parent && parent.type === 'oop_class';
+  const surround = block.getSurroundParent?.();
+  const parent = block.getParent?.();
+  const isInsideClass = (surround && surround.type === 'oop_class') || (parent && parent.type === 'oop_class');
   
   if (isInsideClass) {
     return `${name}(${params.join(', ')}) {\n${body}}\n`;

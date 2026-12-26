@@ -1010,15 +1010,18 @@ export default function App() {
     const curCount = mainWorkspace.getAllBlocks(false).length;
     if (curCount > 0 && !activeChallengeRef.current) {
       setShowTemplatesModal(false);
-      setPendingConfirm({
-        title: `Load "${template.title}"?`,
-        message: `Your canvas currently has ${curCount} block${curCount === 1 ? '' : 's'}. Loading this template will replace ${curCount === 1 ? 'it' : 'them'}.`,
-        confirmLabel: 'Load Template',
-        variant: 'danger',
-        onConfirm: () => {
-          setPendingConfirm(null);
-          performLoad();
-        },
+      // Wait one animation frame after native Templates <dialog> closes before calling showModal() on ConfirmDialog
+      requestAnimationFrame(() => {
+        setPendingConfirm({
+          title: `Load "${template.title}"?`,
+          message: `Your canvas currently has ${curCount} block${curCount === 1 ? '' : 's'}. Loading this template will replace ${curCount === 1 ? 'it' : 'them'}.`,
+          confirmLabel: 'Load Template',
+          variant: 'danger',
+          onConfirm: () => {
+            setPendingConfirm(null);
+            performLoad();
+          },
+        });
       });
     } else {
       performLoad();

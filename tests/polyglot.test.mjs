@@ -55,7 +55,7 @@ Blockly.common.defineBlocksWithJsonArray([
     message0: '%1 %2 %3',
     args0: [
       { type: 'input_value', name: 'A' },
-      { type: 'field_dropdown', name: 'OP', options: [['+', 'ADD'], ['-', 'MINUS'], ['×', 'MULTIPLY'], ['÷', 'DIVIDE'], ['^', 'POWER']] },
+      { type: 'field_dropdown', name: 'OP', options: [['+', 'ADD'], ['-', 'MINUS'], ['×', 'MULTIPLY'], ['÷', 'DIVIDE'], ['//', 'FLOOR_DIVIDE'], ['%', 'MODULO'], ['^', 'POWER']] },
       { type: 'input_value', name: 'B' },
     ],
     output: 'Number',

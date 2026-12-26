@@ -8,7 +8,13 @@ Java.forBlock['essentials_bool_literal'] = function (block) {
 Java.forBlock['essentials_in_check'] = function (block, generator) {
   const a = generator.valueToCode(block, 'A', Order.NONE) || '""';
   const b = generator.valueToCode(block, 'B', Order.MEMBER) || '""';
-  const expr = `${b}.contains(${a})`;
+  const targetBlock = block.getInputTargetBlock?.('B');
+  const varName = targetBlock?.type === 'variables_get'
+    ? (generator.nameDB_?.getName?.(targetBlock.getFieldValue('VAR'), 'VARIABLE') || '')
+    : '';
+  const targetType = varName ? (generator.javaTypeInfo_?.varTypes?.get(varName) || '') : '';
+  const method = targetBlock?.type?.includes('hashmap') || targetType.startsWith('HashMap') ? 'containsKey' : 'contains';
+  const expr = `${b}.${method}(${a})`;
   if (block.getFieldValue('OP') === 'NOT_IN') {
     return [`!${expr}`, Order.LOGICAL_NOT];
   }

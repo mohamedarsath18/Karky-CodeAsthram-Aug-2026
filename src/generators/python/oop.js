@@ -1,7 +1,7 @@
 import { pythonGenerator as Python } from 'blockly/python';
 Python.forBlock['oop_class'] = function (block) {
   const name = block.getFieldValue('NAME') || 'MyClass';
-  const base = Python.valueToCode(block, 'BASE', Python.ORDER_NONE) || '';
+  const base = (Python.valueToCode(block, 'BASE', Python.ORDER_NONE) || '').replace(/^['"]|['"]$/g, '').trim();
   const body = Python.statementToCode(block, 'BODY') || '  pass';
   const basePart = base ? `(${base})` : '';
   return `class ${name}${basePart}:\n${body}`;

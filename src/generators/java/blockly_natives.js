@@ -108,18 +108,26 @@ javaGenerator.forBlock['lists_getIndex'] = function (block, generator) {
         if (mode === 'GET') {
             code = `${list}.get(${at})`;
             return [code, Order.MEMBER];
+        } else if (mode === 'GET_REMOVE') {
+            code = `${list}.remove(${at})`;
+            return [code, Order.FUNCTION_CALL];
         } else if (mode === 'REMOVE') {
             code = `${list}.remove(${at})`;
             return code + ';\n';
         }
     } else if (where === 'FROM_END') {
         const at = generator.valueToCode(block, 'AT', Order.NONE) || '0';
+        if (mode === 'GET_REMOVE') {
+            return [`${list}.remove(${list}.size() - 1 - ${at})`, Order.FUNCTION_CALL];
+        }
         code = `${list}.get(${list}.size() - 1 - ${at})`;
         return [code, Order.MEMBER];
     } else if (where === 'FIRST') {
         if (mode === 'GET') {
             code = `${list}.get(0)`;
             return [code, Order.MEMBER];
+        } else if (mode === 'GET_REMOVE') {
+            return [`${list}.remove(0)`, Order.FUNCTION_CALL];
         } else if (mode === 'REMOVE') {
             code = `${list}.remove(0)`;
             return code + ';\n';
@@ -128,6 +136,8 @@ javaGenerator.forBlock['lists_getIndex'] = function (block, generator) {
         if (mode === 'GET') {
             code = `${list}.get(${list}.size() - 1)`;
             return [code, Order.MEMBER];
+        } else if (mode === 'GET_REMOVE') {
+            return [`${list}.remove(${list}.size() - 1)`, Order.FUNCTION_CALL];
         } else if (mode === 'REMOVE') {
             code = `${list}.remove(${list}.size() - 1)`;
             return code + ';\n';

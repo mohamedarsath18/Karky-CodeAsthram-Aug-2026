@@ -125,24 +125,39 @@ javaGenerator.forBlock['text_substring'] = function (block, generator) {
     return [code, Order.MEMBER];
 };
 
-// Text transform (toUpperCase, toLowerCase)
+// Text transform (toUpperCase, toLowerCase, Title Case, trim)
 javaGenerator.forBlock['text_transform'] = function (block, generator) {
-    const tInput = block.getInput('TEXT') ? 'TEXT' : (block.getInput('VALUE') ? 'VALUE' : null);
+    const tInput = block.getInput('TEXT') ? 'TEXT' : (block.getInput('VALUE') ? 'VALUE' : (block.getInput('STRING') ? 'STRING' : null));
     const text = tInput ? (generator.valueToCode(block, tInput, Order.MEMBER) || '""') : '""';
-    const mode = block.getFieldValue('MODE');
+    const mode =
+        block.getFieldValue('OPERATION') ||
+        block.getFieldValue('OP') ||
+        block.getFieldValue('MODE') ||
+        'UPPERCASE';
 
     let code;
     switch (mode) {
         case 'UPPER':
-            code = `${text}.toUpperCase()`;
+        case 'UPPERCASE':
+            generator.addImport?.('java.util.Locale');
+            code = `String.valueOf(${text}).toUpperCase(Locale.ROOT)`;
             break;
         case 'LOWER':
-            code = `${text}.toLowerCase()`;
+        case 'LOWERCASE':
+            generator.addImport?.('java.util.Locale');
+            code = `String.valueOf(${text}).toLowerCase(Locale.ROOT)`;
             break;
         case 'TITLE':
+        case 'TITLECASE':
             generator.addImport && generator.addImport('java.util.stream.Collectors');
             generator.addImport && generator.addImport('java.util.Arrays');
-            code = `Arrays.stream(${text}.split(" ")).map(w -> w.isEmpty() ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1).toLowerCase()).collect(Collectors.joining(" "))`;
+            code = `Arrays.stream(String.valueOf(${text}).split(" ")).map(w -> w.isEmpty() ? w : Character.toUpperCase(w.charAt(0)) + w.substring(1).toLowerCase()).collect(Collectors.joining(" "))`;
+            break;
+        case 'STRIP':
+        case 'LSTRIP':
+        case 'RSTRIP':
+        case 'TRIM':
+            code = `String.valueOf(${text}).trim()`;
             break;
         default:
             code = text;
@@ -211,30 +226,36 @@ javaGenerator.forBlock['text_is_empty'] = function (block, generator) {
 
 // Text search/find
 javaGenerator.forBlock['text_search'] = function (block, generator) {
-    const tInput = block.getInput('TEXT') ? 'TEXT' : (block.getInput('STRING') ? 'STRING' : (block.getInput('VALUE') ? 'VALUE' : null));
-    const text = tInput ? (generator.valueToCode(block, tInput, Order.MEMBER) || '""') : '""';
-    const fInput = block.getInput('FIND') ? 'FIND' : (block.getInput('SUB') ? 'SUB' : (block.getInput('SEARCH') ? 'SEARCH' : null));
+    const tInput = block.getInput('HAYSTACK')
+        ? 'HAYSTACK'
+        : (block.getInput('TEXT') ? 'TEXT' : (block.getInput('STRING') ? 'STRING' : (block.getInput('VALUE') ? 'VALUE' : null)));
+    const text = tInput ? (generator.valueToCode(block, tInput, Order.NONE) || '""') : '""';
+    const fInput = block.getInput('NEEDLE')
+        ? 'NEEDLE'
+        : (block.getInput('FIND') ? 'FIND' : (block.getInput('SUB') ? 'SUB' : (block.getInput('SEARCH') ? 'SEARCH' : null)));
     const search = fInput ? (generator.valueToCode(block, fInput, Order.NONE) || '""') : '""';
-    const mode = block.getFieldValue('MODE') || 'CONTAINS';
+    const mode = block.getFieldValue('OPERATION') || block.getFieldValue('MODE') || 'CONTAINS';
+    const strExpr = `String.valueOf(${text})`;
+    const findExpr = `String.valueOf(${search})`;
 
-    let code;
     switch (mode) {
         case 'CONTAINS':
-            code = `${text}.contains(${search})`;
-            break;
+            return [`${strExpr}.contains(${findExpr})`, Order.MEMBER];
+        case 'STARTSWITH':
         case 'STARTS_WITH':
-            code = `${text}.startsWith(${search})`;
-            break;
+            return [`${strExpr}.startsWith(${findExpr})`, Order.MEMBER];
+        case 'ENDSWITH':
         case 'ENDS_WITH':
-            code = `${text}.endsWith(${search})`;
-            break;
+            return [`${strExpr}.endsWith(${findExpr})`, Order.MEMBER];
+        case 'FIRST':
+            return [`(${strExpr}.indexOf(${findExpr}) + 1)`, Order.ADDITION];
+        case 'LAST':
+            return [`(${strExpr}.lastIndexOf(${findExpr}) + 1)`, Order.ADDITION];
         case 'INDEX_OF':
-            code = `${text}.indexOf(${search})`;
-            break;
+            return [`${strExpr}.indexOf(${findExpr})`, Order.MEMBER];
         default:
-            code = `${text}.contains(${search})`;
+            return [`${strExpr}.contains(${findExpr})`, Order.MEMBER];
     }
-    return [code, Order.MEMBER];
 };
 
 export { javaGenerator };

@@ -13,6 +13,12 @@ const MAX_OUTPUT_LINES = 500;
 function formatLogArg(arg) {
   if (arg === null) return 'null';
   if (arg === undefined) return 'undefined';
+  if (arg instanceof Set) {
+    return `Set(${arg.size}) { ${Array.from(arg).map((v) => formatLogArg(v)).join(', ')} }`;
+  }
+  if (arg instanceof Map) {
+    return `Map(${arg.size}) { ${Array.from(arg.entries()).map(([k, v]) => `${formatLogArg(k)} => ${formatLogArg(v)}`).join(', ')} }`;
+  }
   if (typeof arg === 'object') {
     try {
       return JSON.stringify(arg, null, 2);
@@ -44,6 +50,12 @@ function runInIsolatedWorker(code, inputs = [], options = {}) {
       function formatArg(arg) {
         if (arg === null) return "null";
         if (arg === undefined) return "undefined";
+        if (arg instanceof Set) {
+          return "Set(" + arg.size + ") { " + Array.from(arg).map(formatArg).join(", ") + " }";
+        }
+        if (arg instanceof Map) {
+          return "Map(" + arg.size + ") { " + Array.from(arg.entries()).map(function(e) { return formatArg(e[0]) + " => " + formatArg(e[1]); }).join(", ") + " }";
+        }
         if (typeof arg === "object") {
           try { return JSON.stringify(arg, null, 2); } catch (_) { return String(arg); }
         }

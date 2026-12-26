@@ -9,16 +9,17 @@ const JAVA_BUILTINS = new Set([
   'System', 'out', 'err', 'in', 'println', 'print', 'printf',
   'String', 'Integer', 'Double', 'Boolean', 'Character', 'Math', 'Object', 'Void',
   'Scanner', 'ArrayList', 'HashMap', 'HashSet', 'List', 'Map', 'Set', 'Objects',
-  'Arrays', 'Collections', 'Collectors', 'IntStream', 'Random', 'MapHelper',
+  'Arrays', 'Collections', 'Collectors', 'IntStream', 'Random', 'MapHelper', 'Locale', 'ROOT', 'isLetter', 'Number',
   'Exception', 'RuntimeException', 'ArithmeticException', 'NullPointerException', 'IndexOutOfBoundsException',
-  'Main', 'args', 'true', 'false', 'null', 'this', 'super', 'var', 'new', 'return',
+  'Main', 'args', 'true', 'false', 'null', 'this', 'super', 'extends', 'implements', 'var', 'new', 'return',
   'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'default', 'break', 'continue',
   'try', 'catch', 'finally', 'throw', 'throws', 'class', 'public', 'private', 'protected',
   'static', 'final', 'void', 'int', 'double', 'float', 'long', 'boolean', 'char', 'byte', 'short',
   'length', 'size', 'get', 'set', 'add', 'remove', 'contains', 'containsKey', 'containsValue',
   'keySet', 'values', 'put', 'putAll', 'clear', 'isEmpty', 'indexOf', 'lastIndexOf',
   'toUpperCase', 'toLowerCase', 'trim', 'substring', 'split', 'replace', 'equals', 'valueOf',
-  'nextLine', 'nextInt', 'nextDouble', 'nextBoolean', 'next', 'asList', 'stream', 'map', 'collect',
+  'nextLine', 'nextInt', 'nextDouble', 'nextBoolean', 'next', 'asList', 'stream', 'map', 'mapToInt', 'mapToDouble',
+  'intValue', 'doubleValue', 'orElse', 'collect',
   'rangeClosed', 'iterate', 'filter', 'boxed', 'join', 'format', 'pow', 'sqrt', 'abs', 'max', 'min',
   'round', 'floor', 'ceil', 'PI', 'E', 'of', 'reverse', 'sort', 'reverseOrder', 'joining', 'toList',
   'parseInt', 'parseDouble', 'toString', 'charAt',
@@ -113,7 +114,7 @@ export function validateJavaProgram(source) {
   };
 
   // Pre-collect all field declarations inside outer classes
-  for (const fieldMatch of cleaned.matchAll(/\b(?:public|private|protected)\s+(?:static\s+)?(?:final\s+)?[\w<>\[\]]+\s+([A-Za-z_]\w*)\s*(?:=|;)/g)) {
+  for (const fieldMatch of cleaned.matchAll(/\b(?:public|private|protected)\s+(?:static\s+)?(?:final\s+)?[\w\[\]]+(?:<[^;{}()]+>)?\s+([A-Za-z_]\w*)\s*(?:=|;)/g)) {
     scopeStack[0].add(fieldMatch[1]);
   }
 
@@ -169,19 +170,22 @@ export function validateJavaProgram(source) {
     const forMatch = trimmed.match(/^for\s*\(\s*(?:var|int|double|float|long|String|boolean|Object)\s+([A-Za-z_]\w*)\s*(?:=|:)/);
     const catchMatch = trimmed.match(/\bcatch\s*\(\s*[\w.<>]+\s+([A-Za-z_]\w*)\s*\)/);
 
-    // Typed variable declarations on this line
-    const declMatches = [...trimmed.matchAll(/\b(?:var|int|double|float|long|boolean|char|String|Object|ArrayList(?:<[^>]+>)?|HashMap(?:<[^>]+>)?|HashSet(?:<[^>]+>)?|[A-Z][A-Za-z0-9_]*(?:<[^>]+>)?)\s+([A-Za-z_]\w*)\b/g)];
+    // Typed variable declarations on this line (handles nested generics such as ArrayList<ArrayList<Integer>>)
+    const declMatches = [...trimmed.matchAll(/\b(?:var|int|double|float|long|boolean|char|String|Object|ArrayList(?:<[^;=()]+>)?|HashMap(?:<[^;=()]+>)?|HashSet(?:<[^;=()]+>)?|[A-Z][A-Za-z0-9_]*(?:<[^;=()]+>)?)\s+([A-Za-z_]\w*)\b/g)];
     for (const dm of declMatches) {
       currentScope().add(dm[1]);
     }
     const bareVarMatch = trimmed.match(/^var\s+([A-Za-z_]\w*)\s*=/);
     if (bareVarMatch) currentScope().add(bareVarMatch[1]);
+    const lambdaParams = [...trimmed.matchAll(/\b([A-Za-z_]\w*)\s*->/g)].map((m) => m[1]);
 
     // Check right-hand side expressions for undeclared identifiers & method call arity
-    if (!/^class\s+/.test(trimmed)) {
-      // Check method calls (exclude method declarations)
+    if (!/^(?:public\s+)?class\s+/.test(trimmed)) {
+      // Check standalone method calls (exclude method declarations & object dot-method calls)
       for (const callM of trimmed.matchAll(/\b([A-Za-z_]\w*)\s*\(([^()]*)\)/g)) {
         const fnName = callM[1];
+        const prevCh = callM.index > 0 ? trimmed[callM.index - 1] : '';
+        if (prevCh === '.') continue;
         if (declaredMethods.has(fnName) && !trimmed.includes(`${fnName}(${callM[2]}) {`)) {
           const expected = declaredMethods.get(fnName).argCount;
           const rawArgs = callM[2].trim();
@@ -198,13 +202,14 @@ export function validateJavaProgram(source) {
 
       // Check identifier reads: remove property accesses `.prop`, declarations, and literals
       const rhsOnly = trimmed.includes('=')
-        ? trimmed.replace(/^(?:[\w<>\[\]]+\s+)?[A-Za-z_]\w*\s*(?:\+|-|\*|\/)?=\s*/, '')
+        ? trimmed.replace(/^(?:(?:[\w\[\]]+(?:<[^;=()]+>)?)\s+)?(?:this\.)?[A-Za-z_]\w*\s*(?:\+|-|\*|\/)?=\s*/, '')
         : trimmed;
       const withoutMembers = rhsOnly.replace(/\.[A-Za-z_]\w*/g, '');
       for (const idM of withoutMembers.matchAll(/\b([A-Za-z_]\w*)\b/g)) {
         const ident = idM[1];
         if (forMatch && forMatch[1] === ident) continue;
         if (catchMatch && catchMatch[1] === ident) continue;
+        if (lambdaParams.includes(ident)) continue;
         if (declMatches.some((d) => d[1] === ident)) continue;
         if (!isDeclared(ident)) {
           errors.push({

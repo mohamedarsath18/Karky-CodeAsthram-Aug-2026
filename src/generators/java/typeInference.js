@@ -15,8 +15,51 @@ const TYPE_RANK = {
   String: 4,
   'ArrayList<Object>': 5,
   'HashMap<String, Object>': 6,
+  'HashSet<Object>': 6,
   Object: 7,
 };
+
+function boxJavaType(rawType = 'Object') {
+  switch (String(rawType || 'Object').trim()) {
+    case 'int':
+      return 'Integer';
+    case 'double':
+    case 'float':
+      return 'Double';
+    case 'boolean':
+      return 'Boolean';
+    case 'char':
+      return 'Character';
+    case 'String':
+      return 'String';
+    case 'void':
+    case 'unknown':
+    case '':
+      return 'Object';
+    default:
+      return String(rawType).trim();
+  }
+}
+
+function unboxJavaType(rawType = 'Object') {
+  switch (String(rawType || 'Object').trim()) {
+    case 'Integer':
+      return 'int';
+    case 'Double':
+      return 'double';
+    case 'Boolean':
+      return 'boolean';
+    case 'Character':
+      return 'char';
+    default:
+      return String(rawType).trim() || 'Object';
+  }
+}
+
+function extractArrayListElementType(listType) {
+  const m = /^ArrayList<(.+)>$/.exec(String(listType || '').trim());
+  return m ? unboxJavaType(m[1]) : 'Object';
+}
 
 function mergeJavaTypes(a, b) {
   if (!a || a === 'unknown') return b || 'unknown';
@@ -24,6 +67,17 @@ function mergeJavaTypes(a, b) {
   if (a === b) return a;
   if ((a === 'int' && b === 'double') || (a === 'double' && b === 'int')) {
     return 'double';
+  }
+  if (a.startsWith('ArrayList<') && b.startsWith('ArrayList<')) {
+    if (a === 'ArrayList<Object>') return b;
+    if (b === 'ArrayList<Object>') return a;
+    return 'ArrayList<Object>';
+  }
+  if (a.startsWith('HashMap<') && b.startsWith('HashMap<')) {
+    return a === b ? a : 'HashMap<String, Object>';
+  }
+  if (a.startsWith('HashSet<') && b.startsWith('HashSet<')) {
+    return a === b ? a : 'HashSet<Object>';
   }
   return 'Object';
 }
@@ -152,10 +206,56 @@ function inferExpressionType(block, varTypes, visited = new Set()) {
     type === 'java_arraylist_create' ||
     type === 'text_split_join'
   ) {
+    if (type === 'java_arraylist_create') {
+      const elem = boxJavaType(block.getFieldValue?.('TYPE') || 'String');
+      return `ArrayList<${elem}>`;
+    }
+    if (type === 'lists_create_with' || type === 'essentials_list_create') {
+      const itemCount =
+        block.itemCount_ !== undefined ? block.itemCount_ : (block.inputList ? block.inputList.length : 0);
+      let commonElem = null;
+      for (let i = 0; i < itemCount; i++) {
+        const elemBlock = block.getInputTargetBlock?.(`ADD${i}`) || block.getInputTargetBlock?.(`ITEM${i}`);
+        if (!elemBlock) continue;
+        const elemType = inferExpressionType(elemBlock, varTypes, visited);
+        if (!elemType || elemType === 'unknown' || elemType === 'Object') {
+          commonElem = 'Object';
+          break;
+        }
+        const boxed = boxJavaType(elemType);
+        if (!commonElem) {
+          commonElem = boxed;
+        } else if (commonElem !== boxed) {
+          if ((commonElem === 'Integer' && boxed === 'Double') || (commonElem === 'Double' && boxed === 'Integer')) {
+            commonElem = 'Double';
+          } else {
+            commonElem = 'Object';
+            break;
+          }
+        }
+      }
+      return `ArrayList<${commonElem || 'Object'}>`;
+    }
+    if (type === 'essentials_list_from_range') {
+      return 'ArrayList<Integer>';
+    }
     if (type === 'text_split_join') {
-      return block.getFieldValue?.('MODE') === 'JOIN' ? 'String' : 'ArrayList<Object>';
+      return block.getFieldValue?.('MODE') === 'JOIN' ? 'String' : 'ArrayList<String>';
     }
     return 'ArrayList<Object>';
+  }
+
+  if (type === 'java_arraylist_get' || type === 'essentials_list_get' || type === 'lists_getIndex') {
+    const mode = type === 'lists_getIndex' ? block.getFieldValue?.('MODE') || 'GET' : 'GET';
+    if (mode === 'REMOVE') return 'unknown';
+    const listTarget = block.getInputTargetBlock?.('LIST') || block.getInputTargetBlock?.('VALUE');
+    const listType = inferExpressionType(listTarget, varTypes, visited);
+    return extractArrayListElementType(listType);
+  }
+
+  if (type === 'control_math_stats') {
+    const mode = block.getFieldValue?.('OP') || block.getFieldValue?.('MODE') || 'SUM';
+    return mode === 'MEAN' || mode === 'AVERAGE' ? 'double' : 'int';
   }
 
   if (
@@ -165,7 +265,24 @@ function inferExpressionType(block, varTypes, visited = new Set()) {
     type === 'js_map_create' ||
     type === 'java_hashmap_create'
   ) {
+    if (type === 'java_hashmap_create') {
+      const kType = boxJavaType(block.getFieldValue?.('KEY_TYPE') || 'String');
+      const vType = boxJavaType(block.getFieldValue?.('VAL_TYPE') || 'String');
+      return `HashMap<${kType}, ${vType}>`;
+    }
     return 'HashMap<String, Object>';
+  }
+
+  if (type === 'java_hashset_create' || type === 'essentials_set_create') {
+    if (type === 'java_hashset_create') {
+      const sType = boxJavaType(block.getFieldValue?.('TYPE') || 'String');
+      return `HashSet<${sType}>`;
+    }
+    return 'HashSet<Object>';
+  }
+
+  if (type === 'java_instantiate' || type === 'js_instantiate') {
+    return block.getFieldValue?.('CLASS') || 'Object';
   }
 
   if (type === 'essentials_cast' || type === 'java_type_cast') {
@@ -319,8 +436,8 @@ export function analyzeWorkspaceForJava(workspace, generator = null) {
   }
 
   for (const [k, v] of varTypes.entries()) {
-    if (!v || v === 'unknown' || TYPE_RANK[v] === undefined) {
-      if (!v) varTypes.set(k, 'Object');
+    if (!v || v === 'unknown') {
+      varTypes.set(k, 'Object');
     }
   }
 
@@ -411,6 +528,11 @@ export function analyzeWorkspaceForJava(workspace, generator = null) {
 }
 
 export function defaultForType(javaType) {
+  if (typeof javaType === 'string') {
+    if (javaType.startsWith('ArrayList<')) return 'new ArrayList<>()';
+    if (javaType.startsWith('HashMap<')) return 'new HashMap<>()';
+    if (javaType.startsWith('HashSet<')) return 'new HashSet<>()';
+  }
   switch (javaType) {
     case 'int':
       return '0';
@@ -420,10 +542,6 @@ export function defaultForType(javaType) {
       return 'false';
     case 'String':
       return '""';
-    case 'ArrayList<Object>':
-      return 'new ArrayList<>()';
-    case 'HashMap<String, Object>':
-      return 'new HashMap<>()';
     default:
       return 'null';
   }
